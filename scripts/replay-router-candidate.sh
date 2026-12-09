@@ -11,7 +11,8 @@ router="$root/dependencies/http-routing"
 expected="$(git -C "$root" rev-parse HEAD:dependencies/http-routing)"
 [[ "$(git -C "$router" rev-parse --show-toplevel)" == "$router" ]] || exit 65
 [[ "$(git -C "$router" rev-parse HEAD)" == "$expected" ]] || exit 65
-[[ -z "$(git -C "$router" status --porcelain --untracked-files=all --ignore-submodules=none)" ]] || exit 65
+router_dirty="$(git -C "$router" status --porcelain --untracked-files=all --ignore-submodules=none)" || { echo 'Cannot inspect router checkout status' >&2; exit 65; }
+[[ -z "$router_dirty" ]] || exit 65
 historical="$(git -C "$router" show HEAD:SOURCE_REF)"
 [[ "$historical" =~ ^[0-9a-f]{40}$ ]] || exit 65
 printf 'ROUTER_HEAD=%s\nROUTER_HISTORICAL_COMPILER=%s\nROUTER_CANDIDATE_COMPILER=%s\n' "$expected" "$historical" "$compiler_sha"
@@ -37,5 +38,7 @@ done
 for golden in tests/guest_*.expected; do
   [[ -f "${golden%.expected}.atto" && ! -L "$golden" ]] || exit 65
 done
-[[ "$(git rev-parse HEAD)" == "$expected" && -z "$(git status --porcelain --untracked-files=all --ignore-submodules=none)" ]] || exit 65
+[[ "$(git rev-parse HEAD)" == "$expected" ]] || exit 65
+router_dirty="$(git status --porcelain --untracked-files=all --ignore-submodules=none)" || { echo 'Cannot inspect final router checkout status' >&2; exit 65; }
+[[ -z "$router_dirty" ]] || exit 65
 printf 'ROUTER_CANDIDATE_GOLDENS_PASS=%s\n' "$count"

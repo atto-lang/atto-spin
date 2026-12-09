@@ -58,6 +58,16 @@ jobs:
           git -C "$compiler" checkout --detach FETCH_HEAD
           test "$(git -C "$compiler" rev-parse HEAD)" = "$pin"
           git -C "$compiler" submodule update --init --recursive
+          # Confirm that the spec pin actually resolves in the canonical public
+          # repository. Record its tree separately; this is not spec conformance.
+          spec_dir="$RUNNER_TEMP/atto-spec"
+          git init "$spec_dir"
+          git -C "$spec_dir" remote add origin https://github.com/atto-lang/atto-spec.git
+          spec_pin="$(git show HEAD:SPEC_TIP_REF)"
+          git -C "$spec_dir" fetch --depth=1 origin "$spec_pin"
+          git -C "$spec_dir" checkout --detach FETCH_HEAD
+          test "$(git -C "$spec_dir" rev-parse HEAD)" = "$spec_pin"
+          printf 'SPEC_VERIFIED_HEAD=%s\nSPEC_VERIFIED_TREE=%s\n' "$spec_pin" "$(git -C "$spec_dir" rev-parse HEAD^{tree})"
       - name: Build exact Java compiler and execute Spin guest suite
         shell: bash
         run: |

@@ -1,0 +1,3 @@
+# Candidate replay provenance follow-up
+
+Status: authored, exact new-head CI pending. Resolve caller-relative compiler directories before entering Spin. Match physical raw and index pin blobs to committed pin blobs and reject symbolic pin files. Treat failed Git status commands as explicit errors, not empty status. The router check has identical failure handling before and after guest replay. Materialize the committed canonical public specification revision in CI and print its exact tree. Current verified spec target 04db13106ae31ae1b78e119a39a26d72cb8435a9, tree e2967637f7f7365d061b64ed022cafd01a9f4841. This proves spec provenance only, not compiler/spec semantic correspondence. Legacy pins, runtime guest test assertions and stored-loan rejection unchanged.
