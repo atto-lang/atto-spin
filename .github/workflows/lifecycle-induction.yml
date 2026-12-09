@@ -1,0 +1,28 @@
+name: Spin lifecycle SMT induction
+on:
+  pull_request:
+    paths:
+      - 'verification/lifecycle-induction-v3*'
+      - 'scripts/verify-lifecycle-induction.sh'
+      - '.github/workflows/lifecycle-induction.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          submodules: false
+      - name: Verify exact source
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: bash scripts/verify_ci_checkout_head.sh
+      - name: Install solver
+        run: sudo apt-get update && sudo apt-get install -y z3
+      - name: Prove abstract transitions and detect negative controls
+        run: bash scripts/verify-lifecycle-induction.sh
