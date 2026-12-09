@@ -1,0 +1,29 @@
+name: Spin bounded lifecycle verification
+on:
+  pull_request:
+    paths:
+      - 'verification/**'
+      - '.github/workflows/request-lifecycle-model.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  finite-state-model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          submodules: false
+      - name: Verify exact model source
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: bash scripts/verify_ci_checkout_head.sh
+      - name: Explore finite state model (host only)
+        run: |
+          set -euo pipefail
+          node --version
+          node verification/request-lifecycle-model-v1.mjs
+          echo SPIN_REQUEST_LIFECYCLE_HOST_MODEL_PASS
