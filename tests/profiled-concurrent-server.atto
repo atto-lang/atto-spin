@@ -104,15 +104,15 @@ pub define class ProfileDispatcher as
   }
 end
 
-pub async routine main(): void {
+pub susp fnc main(): void {
   val builder = spin.builder();
   val shared = http_routing.path("/shared", arr[http_routing.literal("shared")]);
   val isolated = http_routing.path("/isolated", arr[http_routing.literal("isolated")]);
   val shared_handler = http.handler("SharedLoad").pooled(32);
   val isolated_handler = http.handler("IsolatedLoad").pooled(32);
-  val shared_registration = builder.get(rt borrow shared, shared_handler);
+  val shared_registration = builder.get(borrow! shared, shared_handler);
   shared_registration.unwrap();
-  val isolated_registration = builder.get(rt borrow isolated, isolated_handler);
+  val isolated_registration = builder.get(borrow! isolated, isolated_handler);
   isolated_registration.unwrap();
   val app = builder.build().unwrap();
   val server = http.listen("127.0.0.1", 0, 20000, 1024, 30000);

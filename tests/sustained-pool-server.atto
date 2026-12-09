@@ -86,16 +86,16 @@ define isoactor ReusedIsolated as
   }
 end
 
-pub async routine main(): void {
+pub susp fnc main(): void {
   val builder = spin.builder();
   val freshShared = http_routing.path("/fresh/shared", arr[http_routing.literal("fresh"), http_routing.literal("shared")]);
   val pooledShared = http_routing.path("/pooled/shared", arr[http_routing.literal("pooled"), http_routing.literal("shared")]);
   val freshIsolated = http_routing.path("/fresh/isolated", arr[http_routing.literal("fresh"), http_routing.literal("isolated")]);
   val pooledIsolated = http_routing.path("/pooled/isolated", arr[http_routing.literal("pooled"), http_routing.literal("isolated")]);
-  builder.get(rt borrow freshShared, http.handler("FreshShared")).unwrap();
-  builder.get(rt borrow pooledShared, http.pool_handler("ReusedShared", /* BENCHMARK_POOL */ 100)).unwrap();
-  builder.get(rt borrow freshIsolated, http.handler("FreshIsolated")).unwrap();
-  builder.get(rt borrow pooledIsolated, http.pool_handler("ReusedIsolated", /* BENCHMARK_POOL */ 100)).unwrap();
+  builder.get(borrow! freshShared, http.handler("FreshShared")).unwrap();
+  builder.get(borrow! pooledShared, http.pool_handler("ReusedShared", /* BENCHMARK_POOL */ 100)).unwrap();
+  builder.get(borrow! freshIsolated, http.handler("FreshIsolated")).unwrap();
+  builder.get(borrow! pooledIsolated, http.pool_handler("ReusedIsolated", /* BENCHMARK_POOL */ 100)).unwrap();
   val app = builder.build().unwrap();
   val server = http.listen("127.0.0.1", 0, /* BENCHMARK_ADMISSION */ 10000, 1024, 60000);
   stdio.println(server.port);
