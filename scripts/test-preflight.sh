@@ -21,15 +21,22 @@ cp "$root/scripts/check-pins.sh" "$tmp/project/scripts/check-pins.sh"
 cp "$root/scripts/compiler.sh" "$tmp/project/scripts/compiler.sh"
 cp "$root/scripts/ci-native.sh" "$tmp/project/scripts/ci-native.sh"
 printf '%s\n' "$ref" > "$tmp/project/SOURCE_REF"
-printf 'sample\n' > "$tmp/project/examples/mixed.ores"
-printf 'builder fixture\n' > "$tmp/project/tests/builder_contracts_20261101.ores"
+printf 'sample\n' > "$tmp/project/examples/mixed.atto"
+printf 'render example\n' > "$tmp/project/examples/render.atto"
+printf 'builder fixture\n' > "$tmp/project/tests/builder_contracts_20261101.atto"
+printf 'legacy renderer fixture\n' > "$tmp/project/tests/html_render.ores"
+printf 'canonical renderer fixture\n' > "$tmp/project/tests/html_render.atto"
 printf 'print("integration fixture OK")\n' > "$tmp/project/tests/integration.py"
 cat > "$tmp/compiler" <<'COMPILER'
 #!/usr/bin/env bash
 set -euo pipefail
 printf '%s\n' "$*" >> "$PREFLIGHT_COMPILER_CALLS"
-if [[ "${1:-}" = '--check' ]]; then shift; fi
+check_only=0
+if [[ "${1:-}" = '--check' ]]; then check_only=1; shift; fi
 [[ "$#" = 2 && "$1" = '--platform=server' && -f "$2" ]]
+if [[ "$check_only" = 0 && "$2" == */tests/html_render.atto ]]; then
+  echo "${PREFLIGHT_MOCK_RENDER_RESULT:-HTML_RENDER_OK}"
+fi
 COMPILER
 chmod +x "$tmp/compiler"
 mkdir -p "$tmp/compiler-source/target"
@@ -64,8 +71,20 @@ expect_failure() {
   fi
 }
 run >/dev/null
-[[ "$(wc -l < "$PREFLIGHT_COMPILER_CALLS" | tr -d '[:space:]')" = 3 ]] || { echo 'Three compiler fixture steps were not executed' >&2; exit 1; }
-[[ "$(tail -1 "$PREFLIGHT_COMPILER_CALLS")" = "--platform=server $tmp/project/tests/builder_contracts_20261101.ores" ]] || { echo 'Builder execution was not last' >&2; exit 1; }
+cat > "$tmp/expected-calls" <<EXPECTED
+--check --platform=server $tmp/project/examples/mixed.atto
+--check --platform=server $tmp/project/tests/builder_contracts_20261101.atto
+--platform=server $tmp/project/tests/builder_contracts_20261101.atto
+--check --platform=server $tmp/project/tests/html_render.ores
+--check --platform=server $tmp/project/tests/html_render.atto
+--check --platform=server $tmp/project/examples/render.atto
+--platform=server $tmp/project/tests/html_render.atto
+EXPECTED
+diff -u "$tmp/expected-calls" "$PREFLIGHT_COMPILER_CALLS"
+# A compiler invocation that exits zero but returns the wrong guest output is a failure.
+export PREFLIGHT_MOCK_RENDER_RESULT=WRONG_GOLDEN
+expect_failure 'Native HTML golden test failed'
+unset PREFLIGHT_MOCK_RENDER_RESULT
 mkdir -p "$tmp/compiler-source/nested"
 export ORESLANG_SOURCE_DIR="$tmp/compiler-source/nested"
 expect_failure 'Compiler must be its own Git checkout root'
@@ -114,11 +133,11 @@ expect_failure 'Router revision differs from committed gitlink'
 git -C "$router" checkout -q --detach "$old_router_ref"
 git -C "$tmp/project" add dependencies/http-routing
 run >/dev/null
-printf 'modified application fixture\n' >> "$tmp/project/examples/mixed.ores"
+printf 'modified application fixture\n' >> "$tmp/project/examples/mixed.atto"
 expect_failure 'Spin checkout must be clean'
-git -C "$tmp/project" add examples/mixed.ores
+git -C "$tmp/project" add examples/mixed.atto
 expect_failure 'Spin checkout must be clean'
-git -C "$tmp/project" restore --staged --worktree examples/mixed.ores
+git -C "$tmp/project" restore --staged --worktree examples/mixed.atto
 printf 'untracked source\n' > "$tmp/project/rogue.ores"
 expect_failure 'Spin checkout must be clean'
 rm "$tmp/project/rogue.ores"

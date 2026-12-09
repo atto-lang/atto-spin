@@ -35,7 +35,9 @@ jobs:
             [[ "$pin" =~ ^[0-9a-f]{40}$ ]]
             test "$(cat "$pinfile")" = "$pin"
           done
-          bash -n scripts/replay-spec-tip-java.sh scripts/replay-router-candidate.sh scripts/check-portable-server.sh
+          for script in scripts/replay-spec-tip-java.sh scripts/replay-router-candidate.sh scripts/check-portable-server.sh; do
+            bash -n "$script"
+          done
       - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
         with:
           version: '25.3'
