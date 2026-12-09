@@ -20,6 +20,9 @@ version="$("$java_bin" -version 2>&1)"
 grep -Eq '^(openjdk|java) version "25([.+" ]|$)' <<< "$version" || exit 65
 (cd "$src" && mvn -B -ntp -q -DskipTests clean package dependency:build-classpath -Dmdep.outputFile=target/classpath.txt)
 [[ -f "$src/target/classes/dev/oreslang/launcher/OresMain.class" && -s "$src/target/classpath.txt" ]] || exit 69
-printf 'SPEC_TARGET_HEAD=%s\n' "$spec"
+printf 'SPEC_TARGET_HEAD=%s\nSPIN_TREE=%s\nCOMPILER_TREE=%s\n' "$spec" "$(git rev-parse HEAD^{tree})" "$(git -C "$src" rev-parse HEAD^{tree})"
+"$java_bin" -version
+mvn -version
+sha256sum "$src/target/classes/dev/oreslang/launcher/OresMain.class" "$src/target/classpath.txt"
 export SPIN_JAVA_CHECKOUT="$src" SPIN_JAVA_SHA="$pin" SPIN_JAVA_BIN="$java_bin"
 exec bash "$root/scripts/check-portable-server.sh" java "$spin_sha" "$src" "$pin" "$root/scripts/adapters/java-candidate.sh"

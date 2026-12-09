@@ -64,8 +64,8 @@ render_output="$(run "$adapter" --platform=server "$root/tests/html_render.atto"
 # the real guest through the same adapter; no new host substitute is provided.
 export ORESLANG_COMPILER="$adapter"
 export ORESLANG_BIN="$adapter"
-run bash "$root/dependencies/http-routing/scripts/test.sh"
-run python3 "$root/tests/integration.py"
+run bash "$root/scripts/replay-router-candidate.sh" "$adapter" "$compiler_sha"
+run python3 -B "$root/tests/integration.py"
 verify_checkout "$root" "$spin_sha"
 verify_checkout "$compiler_dir" "$compiler_sha"
 [[ "$(git hash-object -- "$adapter")" == "$adapter_hash" ]] || die 'adapter changed during replay'
