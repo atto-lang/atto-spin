@@ -1,0 +1,65 @@
+# Spin server: four-backend qualification and library migration v1
+
+Status: draft target, no new executed guest receipt. Existing BACKENDS.json stays authoritative for historical pinned support and rejection boundaries. Do not interpret a successful compiler build, host test, native transport demo or compile-only check as Spin server execution.
+
+## One application, four implementations
+
+Use the unchanged canonical .atto application, router gitlink and tests across all four compilers. No backend-specific forks of the Spin application. Backend adapters may translate CLI invocation and compile/link/run mechanics, but must not replace guest behavior with host code.
+
+| Backend | Canonical source repository | Historical status | Next gate |
+| --- | --- | --- | --- |
+| Java | atto-lang/atto-source.java | supported at legacy pin; current canonical head not qualified | clean JDK 25 rebuild, replay all entrypoints and HTTP suite |
+| LLVM | atto-lang/atto-source.llvm | unsupported at legacy pin | resolve imports, actor declarations, HTTP capability and runtime linking; run native executable |
+| Cranelift | atto-lang/atto-source.cranelift | unverified | compiled guest imports, collections, actors, async HTTP and executable linkage |
+| .NET | atto-lang/atto-source.net | unverified | compiled guest semantics, actor runtime and HTTP; qualify NativeAOT separately |
+
+The current 12 tracked .atto paths consist of two imported library modules and ten program/fixture entrypoints. All programs must check; builder and HTML golden fixtures must execute; the real HTTP server suite must execute. The router suite must also execute. Load and profiling fixtures require separate sustained runs. A module inventory is not proof of every export being compiled.
+
+## Candidate replay
+
+Run from a clean Spin checkout with committed submodules initialized, a clean compiler checkout, a freshly built compiler and a reviewed adapter accepting the existing --check / --platform=server / --allow-net CLI protocol:
+
+```sh
+bash scripts/check-portable-server.sh java "$SPIN_SHA" "$JAVA_CHECKOUT" "$JAVA_SHA" "$JAVA_ADAPTER"
+bash scripts/check-portable-server.sh llvm "$SPIN_SHA" "$LLVM_CHECKOUT" "$LLVM_SHA" "$LLVM_ADAPTER"
+bash scripts/check-portable-server.sh cranelift "$SPIN_SHA" "$CLIF_CHECKOUT" "$CLIF_SHA" "$CLIF_ADAPTER"
+bash scripts/check-portable-server.sh net "$SPIN_SHA" "$NET_CHECKOUT" "$NET_SHA" "$NET_ADAPTER"
+```
+
+Use absolute executable adapter paths; GNU timeout/gtimeout is required. The script checks clean exact commits before and after, including submodules, records adapter Git blob identity, checks each program, runs builder and HTML, and reuses the router and existing HTTP integration suite. It does not build the compiler, implement backend adapters, attest their behavior, or certify executable provenance. No adapter for an unsupported backend is provided yet. Keep the existing historical backend checker and its negative controls unchanged.
+
+For real qualification record the exact Spin commit/tree, compiler commit/tree, submodule commits, canonical library source versions, target, runtime/toolchain, adapter source and build provenance, executable digest, check/execute logs, actual test assertions, and process exit. Require completed material CI steps or independently verified equivalent execution. Distinguish NOT_EXECUTED, UNSUPPORTED, FAILED and PASS. Promote BACKENDS.json only with corresponding checker changes and evidence.
+
+## Library ownership and current audit
+
+All four canonical compiler repositories expose stdlib/core, stdlib/alloc and stdlib/std directories. atto-common-source maintains shared source contracts and reference fixtures; production implementations remain backend-owned. See its docs/FREESTANDING_LIBRARY_LAYERS.md. Existence of a source directory does not establish a usable API.
+
+| Spin call site | Present dependency | Intended boundary |
+| --- | --- | --- |
+| src/spin.atto dispatch | fresh Array<String> of path segments per request | core borrowed segment view; alloc bounded owned buffer only when necessary |
+| src/spin.atto Builder/Application | Array<Binding>, Array<Fnc<...>>, copied paths | alloc explicit capacity, freeze route table after build; core indices/results |
+| src/spin.atto Allow synthesis | repeated String concatenation | alloc bounded buffer and checked lengths |
+| src/render/html.atto | replace_literal chain and repeated fragment concatenation | core byte/Unicode classification; alloc bounded builder with one escaping pass after semantic equivalence |
+| examples and server fixtures | http, stdio, Future, ActorMail | std hosted networking/IO/actor interfaces, no backend host types exposed |
+| router dependency | relative submodule imports | canonical portable package identity and pinned source provenance |
+
+Never move hosted networking or scheduler calls into core. Core is allocation-free and OS-independent; alloc depends on core and an explicit allocator, not std; std hosts HTTP, task, time, channels and platform capabilities. Verify public API names from each backend and normative atto-spec before rewriting source. Do not invent common import spellings or substitute unverified reference modules for production implementations.
+
+## Staged implementation and tests
+
+1. Qualify canonical Java compiler and router, including the existing framing candidate #6; retain old pins until replacement evidence exists.
+2. Establish core borrowed slices, Result/Option, checked arithmetic and string/byte classification across four compilers.
+3. Establish alloc owned bytes, bounded growable buffers, explicit capacity/exhaustion and deterministic cleanup. Measure current baseline before replacing allocation sites.
+4. Refactor HTML first against its existing golden tests and add exact Unicode/output length/capacity controls. No raw HTML escape hatch.
+5. Refactor path extraction and response metadata with bounded buffers and immutable route tables. Preserve request ownership and nonreentrant actor turns.
+6. Implement canonical std HTTP capability, actor and Future behavior in LLVM, Cranelift and .NET as missing features are identified by actual compiler diagnostics. Do not replace the server with host-side HTTP implementations.
+7. Execute the same HTTP suite across all four, then qualify AOT, single-worker and multi-worker modes independently.
+8. Add allocator accounting: live/peak bytes per actor and request, capacity exhaustion, reclamation after response/cancellation, and no steady-state allocation claims without measurements. Java JVM support is not proof of zero GC; .NET NativeAOT alone is not proof either.
+9. Prove route table bounds, checked size arithmetic, single response ownership and release-on-error/cancellation in bounded models, then bind proofs to actual compiler/runtime invariants and executable guest tests.
+10. Publish cross-backend conformance fixtures and exact evidence in atto-platform-conformance, normative changes in atto-spec, and shared source contracts in atto-common-source.
+
+## Existing work and non-overlap
+
+Spin draft #5 owns sustained keep-alive and pool benchmarking (including source changes); #6 owns Java exact-head framing replay and changes the integration harness. This draft adds a separate replay entrypoint and migration contract; it does not modify either draft's existing files or replace their assertions. Reconcile the current integration harness and sustained-load changes before final qualification; perform the organization-wide semantic overlap audit before merge.
+
+No guest source changes or support promotions are included in this first stage.
