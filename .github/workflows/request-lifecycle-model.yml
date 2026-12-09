@@ -26,4 +26,5 @@ jobs:
           set -euo pipefail
           node --version
           node verification/request-lifecycle-model-v1.mjs
+          node verification/request-lifecycle-interleavings-v2.mjs
           echo SPIN_REQUEST_LIFECYCLE_HOST_MODEL_PASS
