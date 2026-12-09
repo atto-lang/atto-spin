@@ -1,0 +1,26 @@
+name: Spin reservation credit conservation
+on:
+  pull_request:
+    paths:
+      - 'verification/reservation-conservation-v4.mjs'
+      - '.github/workflows/reservation-conservation.yml'
+      - 'scripts/verify_ci_checkout_head.sh'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          submodules: false
+      - name: Verify exact source identity
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: bash scripts/verify_ci_checkout_head.sh
+      - name: Execute bounded model with negative controls
+        run: node verification/reservation-conservation-v4.mjs
