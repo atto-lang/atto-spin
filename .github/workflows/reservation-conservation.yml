@@ -4,6 +4,7 @@ on:
     paths:
       - 'verification/reservation-conservation-v4.mjs'
       - 'verification/reservation-induction-v5*'
+      - 'verification/allocation-retirement-v6.mjs'
       - '.github/workflows/reservation-conservation.yml'
       - 'scripts/verify_ci_checkout_head.sh'
   workflow_dispatch:
@@ -12,7 +13,7 @@ permissions:
 jobs:
   model:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -24,7 +25,10 @@ jobs:
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: bash scripts/verify_ci_checkout_head.sh
       - name: Execute bounded model with negative controls
-        run: node verification/reservation-conservation-v4.mjs
+        run: |
+          set -euo pipefail
+          node verification/reservation-conservation-v4.mjs
+          node verification/allocation-retirement-v6.mjs
       - name: Install Z3
         run: sudo apt-get update && sudo apt-get install -y z3
       - name: Verify symbolic induction and mutation outcomes
