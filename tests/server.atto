@@ -69,7 +69,7 @@ end
 
 pub susp fnc main(): void {
   val builder = spin.builder();
-  val Fnc<bool(borrow HttpExchange)> headers = |borrow HttpExchange request| -> {
+  val Fnc<bool(borrow mut HttpExchange)> headers = |borrow mut HttpExchange request| -> {
     request.set_header("X-Spin", "test");
     if request.operation_id == "spin.404" || request.operation_id == "spin.405" ||
        request.operation_id == "spin.204"; then
@@ -98,7 +98,7 @@ pub susp fnc main(): void {
   val middleware_result = builder.use(headers);
   middleware_result.unwrap();
   // Observability marker: terminal paths must never run later hooks.
-  val Fnc<bool(borrow HttpExchange)> second_hook = |borrow HttpExchange request| -> {
+  val Fnc<bool(borrow mut HttpExchange)> second_hook = |borrow mut HttpExchange request| -> {
     request.set_header("X-Spin-Second-Hook", "yes");
     return true;
   };

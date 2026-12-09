@@ -32,7 +32,7 @@ define module spin as
       self.handler.dispatch(exchange);
       return;
     }
-    pub prepare(borrow HttpExchange exchange): void {
+    pub prepare(borrow mut HttpExchange exchange): void {
       val int count = self.pattern.size();
       for (let int i = 0; i < count; i++) {
         val segment = self.pattern.segment_at(i);
@@ -52,9 +52,9 @@ define module spin as
   pub define class Application as
     val http_routing.Router router;
     val Array<Binding> bindings;
-    val Array<Fnc<bool(borrow HttpExchange)>> middleware;
+    val Array<Fnc<bool(borrow mut HttpExchange)>> middleware;
     val HttpHandler framework_response;
-    pub constructor(http_routing.Router router, Array<Binding> bindings, Array<Fnc<bool(borrow HttpExchange)>> middleware) {
+    pub constructor(http_routing.Router router, Array<Binding> bindings, Array<Fnc<bool(borrow mut HttpExchange)>> middleware) {
       self.router = router;
       self.bindings = bindings;
       self.middleware = middleware;
@@ -76,7 +76,7 @@ define module spin as
         val decision = self.router.resolve(exchange.method, http_routing.request_path(segments));
         if decision.is_match(); then
           exchange.set_route(decision.operation_id, decision.pipeline_id, decision.contract_id);
-          self.bindings.get(decision.handler_id).prepare(borrow! exchange);
+          self.bindings.get(decision.handler_id).prepare(borrow! mut exchange);
         elif decision.is_not_found(); then
           exchange.set_route("spin.404", -1, -1);
         elif decision.is_limit_exceeded(); then
@@ -87,8 +87,10 @@ define module spin as
           exchange.set_route("spin.405", -1, -1);
         fi
         // Middleware observes a selected outcome, including framework replies.
+        // Each hook receives a call-scoped exclusive loan; no loan is retained
+        // between hooks or when dispatch transfers the exchange.
         for (const hook of self.middleware) {
-          if !hook(borrow! exchange); then
+          if !hook(borrow! mut exchange); then
             // A hook must either transfer the reply or allow dispatch to
             // continue. Fail closed if it abandons a writable exchange.
             if exchange.can_respond; then
@@ -138,14 +140,14 @@ define module spin as
   pub define class Builder as
     val http_routing.RouterBuilder router;
     val Array<Binding> bindings = new Array<Binding>();
-    val Array<Fnc<bool(borrow HttpExchange)>> middleware = new Array<Fnc<bool(borrow HttpExchange)>>();
+    val Array<Fnc<bool(borrow mut HttpExchange)>> middleware = new Array<Fnc<bool(borrow mut HttpExchange)>>();
     let bool built = false;
 
     pub constructor() {
       self.router = http_routing.builder();
     }
 
-    pub use(mut self)(Fnc<bool(borrow HttpExchange)> hook) -> Result<bool, String> {
+    pub use(mut self)(Fnc<bool(borrow mut HttpExchange)> hook) -> Result<bool, String> {
       if self.built; then return Err("builder already consumed"); fi
       self.middleware.add(hook);
       return Ok(true);
