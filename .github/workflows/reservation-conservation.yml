@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'verification/reservation-conservation-v4.mjs'
+      - 'verification/reservation-induction-v5*'
       - '.github/workflows/reservation-conservation.yml'
       - 'scripts/verify_ci_checkout_head.sh'
   workflow_dispatch:
@@ -24,3 +25,14 @@ jobs:
         run: bash scripts/verify_ci_checkout_head.sh
       - name: Execute bounded model with negative controls
         run: node verification/reservation-conservation-v4.mjs
+      - name: Install Z3
+        run: sudo apt-get update && sudo apt-get install -y z3
+      - name: Verify symbolic induction and mutation outcomes
+        run: |
+          set -euo pipefail
+          z3 --version
+          result="$(mktemp)"
+          trap 'rm -f "$result"' EXIT
+          z3 -smt2 verification/reservation-induction-v5.smt2 > "$result"
+          diff -u verification/reservation-induction-v5.expected "$result"
+          cat "$result"
