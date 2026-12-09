@@ -5,6 +5,8 @@ on:
       - 'verification/reservation-conservation-v4.mjs'
       - 'verification/reservation-induction-v5*'
       - 'verification/allocation-retirement-v6.mjs'
+      - 'verification/allocation-credit-composition-v7.mjs'
+      - 'verification/allocation-credit-capacity-sweep-v8.mjs'
       - '.github/workflows/reservation-conservation.yml'
       - 'scripts/verify_ci_checkout_head.sh'
   workflow_dispatch:
@@ -29,6 +31,8 @@ jobs:
           set -euo pipefail
           node verification/reservation-conservation-v4.mjs
           node verification/allocation-retirement-v6.mjs
+          node verification/allocation-credit-composition-v7.mjs
+          node verification/allocation-credit-capacity-sweep-v8.mjs
       - name: Install Z3
         run: sudo apt-get update && sudo apt-get install -y z3
       - name: Verify symbolic induction and mutation outcomes
