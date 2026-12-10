@@ -159,6 +159,27 @@ input and entity escaping.
   tree `23c66cbc8b3e8e4cf08b20d60a3b851417461bc1`. The router golden and
   all 127 HTTP integration checks passed. Ten of eleven entrypoints check.
   The concurrent profiling fixture still requires `HttpServer.serve`.
-- LLVM C++ still rejects the public wrapper for the text module.
-  Cranelift still stops at the Spin package marker. Both reject all eleven
+- Cranelift still stops at the Spin package marker and rejects all eleven
   entrypoints in the expanded inventory.
+
+## Production HTML escaping on LLVM AOT
+
+The LLVM compiler at `2395862eace928d034d28efe221c318d605bb8f0`
+(tree `9e33a0e7ebf242fc402ecd74586523d5d5bdb552`) compiled and executed
+the same production text guest from Spin
+`d466676caed3250fb9c424c8632872c29ebb5fd5` (tree
+`92bcf5ecf813f2a4f205d181191886188cae08a7`). The macOS arm64 executable
+returned 42 at O0, O2 and under ASan/UBSan. The emitted IR used an internal
+module helper and six native literal-replacement calls. Its SHA-256 was
+`a1df0573117f540be89d59ab673b9d37dfb3609b6d30e8b740fa388e3773a196`.
+The executed O2 binary SHA-256 was
+`fd17b981607122852d82ca94abd45e50d3a379909fd95de3c9d7f835d24a4710`.
+
+Eight focused CTests passed for native strings, module visibility and the
+checked HTTP actor integration. The broader suites encountered a fixture
+that declares the reserved `Box` type and a variadic stdout fixture that
+expects mixed String and int arguments to be rejected. Both outcomes
+reproduced on the parent compiler. The compile inventory now checks one of
+eleven entrypoints on LLVM. The full application still needs String exchange
+mail, scoped interfaces and additional collection and runtime lowering.
+[LLVM compiler draft](https://github.com/atto-lang/atto-source.llvm/pull/2046)
