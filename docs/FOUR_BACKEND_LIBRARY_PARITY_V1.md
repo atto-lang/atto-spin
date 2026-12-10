@@ -237,3 +237,29 @@ bodies, including escaped HTML. The load, pooled, profiled pooled and
 sustained pool fixtures served their configured actor modes and shut down.
 All eleven entrypoints have execution evidence across these two runs.
 [Java compiler candidate](https://github.com/atto-lang/atto-source.java/commit/59ae3089fa4b349c35e56d83994dfdf1a64aacf5)
+
+## LLVM String actor mail over native HTTP
+
+LLVM `9aaca1be35373ff23d8c418c4e1c67856c689e91` (tree
+`ed60d1f903e1b2e1c75b65e65739c79846feed93`) runs a compiled
+`receive(ActorMail<String>)` through the authenticated DATA frame. Its
+native HTTP fixture hands the validated method and target to the guest.
+An imported Atto helper selects the route and the guest writes the response
+status. Strings are copied into a turn-local region and retired before
+response publication. Tests reject using the scalar send ABI for String
+mail and storing a String handle in an integer actor field.
+
+On macOS arm64, LLVM 20.1.8 and Apple Clang built the release and
+ASan/UBSan executables. Each served 2,005 admitted requests across
+128 actors, rejected eight invalid frames at transport admission and
+reported zero transport errors. Ten focused CTests passed. The release
+executable SHA-256 was
+`e875f795e40b59a9619ca683df3e1006cc0e00027e8d4edbe287763a443302c5`.
+The ordinary AOT driver again ran Spin's unchanged HTML text guest and
+returned 42.
+
+The full Spin check still passes one of eleven entrypoints on LLVM. The
+mixed server now reaches its `val request = http.claim(mail.value)` binding.
+Spin's typed exchange claim, request operations, router and actor suspension
+remain open on LLVM.
+[LLVM compiler draft](https://github.com/atto-lang/atto-source.llvm/pull/2046)
