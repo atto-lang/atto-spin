@@ -133,3 +133,32 @@ guest calls the unavailable `HttpServer.serve`. The pin preflight passed.
   reproduced on the parent compiler. The Spin scalar control passed. All
   ten Spin entrypoints still fail at package or import admission.
   [Cranelift compiler draft](https://github.com/atto-lang/atto-source.cranelift/pull/865)
+
+## Production HTML escaping on .NET NativeAOT and Java
+
+The HTML constructor now calls `src/render/html_text.atto`. The
+`verification/html_text.atto` guest imports that same production source and
+checks literal replacement, concatenation, Unicode, NUL replacement, empty
+input and entity escaping.
+
+- .NET SDK 10.0.404 on macOS arm64 built both the compiler and guest as
+  NativeAOT executables. The guest returned 42. The compiler was
+  `61e75df3ca6841dfbabe6aea3d6ffb3003ea5100`, tree
+  `c71f3fe5b12189998e17e1d639bbebbec45b6d00`. Spin was
+  `4e06cf4246c1042a2d897eca11d28b462622c4dd`, tree
+  `158b15634ee09ad5f0eb01602364299f11de5ddd`. The exact two-source graph
+  SHA-256 was `c70ff3cfec51b4b2b5a370069e9e766f500a34a5785a137ce794fca2b08a499e`.
+  The generated CIL SHA-256 was `354add2df09330684952587a0e5eff02913675449f6d80203637005e1c30223e`.
+  The executed guest SHA-256 was `a5201eeff1e7ae951b048db0d025b0e9252a38e999bb30bc858c6420baeb9911`.
+  All 129 .NET verification suites passed. The compile inventory admitted
+  the text guest and rejected ten other entrypoints. Borrowing, collections
+  and the complete HTTP application remain open.
+  [.NET compiler draft](https://github.com/atto-lang/atto-source.net/pull/983)
+- Java candidate `1d704dcc15ebcf78fe1aece7b92b904e45c517fc` executed the text
+  guest and full HTML golden at Spin `15fc041dece4e3067c4168c1a05f767a643dcc08`,
+  tree `23c66cbc8b3e8e4cf08b20d60a3b851417461bc1`. The router golden and
+  all 127 HTTP integration checks passed. Ten of eleven entrypoints check.
+  The concurrent profiling fixture still requires `HttpServer.serve`.
+- LLVM C++ still rejects the public wrapper for the text module.
+  Cranelift still stops at the Spin package marker. Both reject all eleven
+  entrypoints in the expanded inventory.

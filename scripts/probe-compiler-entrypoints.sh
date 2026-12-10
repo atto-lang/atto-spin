@@ -15,7 +15,7 @@ work="$(mktemp -d)"
 work="$(cd "$work" && pwd -P)"
 trap 'rm -rf -- "$work"' EXIT
 cd "$root"
-git ls-files -z -- 'examples/*.atto' 'tests/*.atto' > "$work/inventory"
+git ls-files -z -- 'examples/*.atto' 'tests/*.atto' 'verification/html_text.atto' > "$work/inventory"
 printf 'pub fnc main(): int { return 42; }\n' > "$work/control.atto"
 
 check() {
