@@ -200,6 +200,13 @@ unchanged from the earlier runs.
 | .NET | The NativeAOT compiler produced a linked source graph with SHA-256 `eaeff3e0145f75eabeaa7171aabe85624e2dd035cd694d751a4ba6eea8f9fdca`. The statically linked guest printed 42. |
 | Cranelift | Native linked JIT output 42. Compiler `e214dec8aa66e4c3ce4f8e734c1431be6e5a790b`, tree `60de7d0efc77ad52e9c4d54cd3d5ebb935f1a020`. Emitted CLIF SHA-256 `38344d2800eb65353db59e7128aa8a74a0633368dbadd8808277ee7670696722`. Fifty focused tests passed and one receipt-dependent test was ignored. The broad suite still hits its three prior macOS JIT flag and ELF expectations. |
 
+The same Cranelift revision also checked, lowered and ran the guest in an
+offline Linux arm64 container with Rust 1.99.1. The AArch64 ELF compiler
+SHA-256 was `7575dfac1753e3947cff6331288c68c7f22e7d568b1ddeb81e387a005d0102c8`.
+The emitted CLIF SHA-256 was
+`209329d1207dbdc110f966681432208d8799e6fe0f23dc23d6286ea88de195a1`, and
+the native JIT printed 42.
+
 Cranelift checks the shared text guest. Its other ten entrypoints still
 require dependency package authority or source features outside the linked
 profile, including classes, tagged sums and actors. Full Spin execution
