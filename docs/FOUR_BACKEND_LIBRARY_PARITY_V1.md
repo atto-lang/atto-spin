@@ -183,3 +183,25 @@ reproduced on the parent compiler. The compile inventory now checks one of
 eleven entrypoints on LLVM. The full application still needs String exchange
 mail, scoped interfaces and additional collection and runtime lowering.
 [LLVM compiler draft](https://github.com/atto-lang/atto-source.llvm/pull/2046)
+
+## Canonical package and shared HTML text guest on all four backends
+
+Spin `aa9c906558623f11500310a5f2ee8087859ae2dd` (tree
+`3e121ec854f5bc74deca527960f5b221ce8f529d`) uses `.atto.pkg.toml`
+with explicit source roots. Its verification guest uses the imperative
+`if … do` form. All four compilers executed that same guest and reached the
+expected result of 42 on macOS arm64. The production escaping source is
+unchanged from the earlier runs.
+
+| Backend | Executed evidence |
+| --- | --- |
+| Java | Guest exit 42, full HTML golden, router golden and 127 HTTP integration checks passed. Ten of eleven compile. The concurrent profiling fixture still requires `HttpServer.serve`. |
+| LLVM | The normal AOT driver linked the guest executable. Exit 42. Executable SHA-256 `fd17b981607122852d82ca94abd45e50d3a379909fd95de3c9d7f835d24a4710`. |
+| .NET | The NativeAOT compiler produced a linked source graph with SHA-256 `eaeff3e0145f75eabeaa7171aabe85624e2dd035cd694d751a4ba6eea8f9fdca`. The statically linked guest printed 42. |
+| Cranelift | Native linked JIT output 42. Compiler `e214dec8aa66e4c3ce4f8e734c1431be6e5a790b`, tree `60de7d0efc77ad52e9c4d54cd3d5ebb935f1a020`. Emitted CLIF SHA-256 `38344d2800eb65353db59e7128aa8a74a0633368dbadd8808277ee7670696722`. Fifty focused tests passed and one receipt-dependent test was ignored. The broad suite still hits its three prior macOS JIT flag and ELF expectations. |
+
+Cranelift checks the shared text guest. Its other ten entrypoints still
+require dependency package authority or source features outside the linked
+profile, including classes, tagged sums and actors. Full Spin execution
+across all four backends remains open.
+[Cranelift compiler draft](https://github.com/atto-lang/atto-source.cranelift/pull/865)
