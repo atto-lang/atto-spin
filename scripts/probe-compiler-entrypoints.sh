@@ -12,6 +12,7 @@ deadline="$(command -v timeout || command -v gtimeout)" || {
   exit 69
 }
 work="$(mktemp -d)"
+work="$(cd "$work" && pwd -P)"
 trap 'rm -rf -- "$work"' EXIT
 cd "$root"
 git ls-files -z -- 'examples/*.atto' 'tests/*.atto' > "$work/inventory"
