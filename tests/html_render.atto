@@ -1,7 +1,7 @@
 import module spin_html from "../src/render/html";
 
 // Executable native-Oreslang golden test, no host-language renderer.
-pub routine main(): void {
+pub fnc main(): void {
   val hostile = spin_html.Html.text("<script>alert('x') && \"y\"</script>");
   if hostile.markup() != "&lt;script&gt;alert(&#39;x&#39;) &amp;&amp; &quot;y&quot;&lt;/script&gt;"; then
     stdio.println("FAIL: text escaping");

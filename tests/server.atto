@@ -1,4 +1,5 @@
 import module spin from "../src/spin.atto";
+import interface Middleware from "../src/spin.atto";
 import module http_routing from "../dependencies/http-routing/src/http_routing.atto";
 
 define actor SharedReply as
@@ -67,9 +68,8 @@ define isoactor BrokenStartup as
   receive(ActorMail<String> mail): void { self.end(); return; }
 end
 
-pub susp fnc main(): void {
-  val builder = spin.builder();
-  val Fnc<bool(borrow mut HttpExchange)> headers = |borrow mut HttpExchange request| -> {
+define class Headers implements Middleware as
+  pub handle(borrow! mut HttpExchange request): bool {
     request.set_header("X-Spin", "test");
     if request.operation_id == "spin.404" || request.operation_id == "spin.405" ||
        request.operation_id == "spin.204"; then
@@ -94,16 +94,21 @@ pub susp fnc main(): void {
       return false;
     fi
     return true;
-  };
-  val middleware_result = builder.use(headers);
-  middleware_result.unwrap();
-  // Observability marker: terminal paths must never run later hooks.
-  val Fnc<bool(borrow mut HttpExchange)> second_hook = |borrow mut HttpExchange request| -> {
+  }
+end
+
+// Observability marker: terminal paths must never run later hooks.
+define class SecondHook implements Middleware as
+  pub handle(borrow! mut HttpExchange request): bool {
     request.set_header("X-Spin-Second-Hook", "yes");
     return true;
-  };
-  val second_hook_result = builder.use(second_hook);
-  second_hook_result.unwrap();
+  }
+end
+
+pub susp fnc main(): void {
+  val builder = spin.builder();
+  builder.use(new Headers()).unwrap();
+  builder.use(new SecondHook()).unwrap();
   val shared = http_routing.path("/shared", arr[http_routing.literal("shared")]);
   val isolated = http_routing.path("/private", arr[http_routing.literal("private")]);
   val echo = http_routing.path("/echo", arr[http_routing.literal("echo")]);

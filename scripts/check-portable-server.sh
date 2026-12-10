@@ -38,6 +38,7 @@ trap 'rm -f "$inventory"' EXIT
 git ls-files -z -- '*.atto' > "$inventory"
 modules=0
 programs=0
+failed=0
 while IFS= read -r -d '' path; do
   [[ -f $path && ! -L $path ]] || die "missing or symlinked source: $path"
   case "$path" in
@@ -47,7 +48,9 @@ while IFS= read -r -d '' path; do
       ;;
     examples/*|tests/*)
       printf 'CHECK: %s\n' "$path"
-      run "$adapter" --check --platform=server "$root/$path"
+      if ! run "$adapter" --check --platform=server "$root/$path"; then
+        failed=$((failed + 1))
+      fi
       programs=$((programs + 1))
       ;;
     *) die "unclassified guest source: $path";;
@@ -69,5 +72,6 @@ run python3 -B "$root/tests/integration.py"
 verify_checkout "$root" "$spin_sha"
 verify_checkout "$compiler_dir" "$compiler_sha"
 [[ "$(git hash-object -- "$adapter")" == "$adapter_hash" ]] || die 'adapter changed during replay'
+[[ $failed -eq 0 ]] || die "$failed of $programs entrypoint checks failed"
 printf 'SPIN_LOCAL_CANDIDATE_TESTS_PASS programs=%s modules=%s\n' "$programs" "$modules"
 printf 'NOT a backend qualification receipt: independently verify adapter, compiler build, target, artifacts and executed guest logs.\n'
