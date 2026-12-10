@@ -205,23 +205,23 @@ define module spin as
   }
 
   pub fnc builder() -> Builder { return new Builder(); }
-  pub fnc text(borrow! HttpExchange exchange, int status, String body) -> Future<void> {
+  pub fnc text(borrow! mut HttpExchange exchange, int status, String body) -> Future<void> {
     return exchange.respond(status, "text/plain; charset=utf-8", body);
   }
-  pub fnc html(borrow! HttpExchange exchange, int status, String body) -> Future<void> {
+  pub fnc html(borrow! mut HttpExchange exchange, int status, String body) -> Future<void> {
     return exchange.respond(status, "text/html; charset=utf-8", body);
   }
   // Escape untrusted text using fixed-tag native Html nodes; response stays
   // actor-owned and single-use, never a separate writer.
-  pub fnc render_html(borrow! HttpExchange exchange, int status, borrow! spin_html.Html page) -> Future<void> {
+  pub fnc render_html(borrow! mut HttpExchange exchange, int status, borrow! spin_html.Html page) -> Future<void> {
     exchange.set_header("X-Content-Type-Options", "nosniff");
     return exchange.respond(status, "text/html; charset=utf-8", page.markup());
   }
   // Serialized JSON comes from the application's chosen serialization library.
-  pub fnc json(borrow! HttpExchange exchange, int status, String body) -> Future<void> {
+  pub fnc json(borrow! mut HttpExchange exchange, int status, String body) -> Future<void> {
     return exchange.respond(status, "application/json", body);
   }
-  pub fnc redirect(borrow! HttpExchange exchange, String location) -> Future<void> {
+  pub fnc redirect(borrow! mut HttpExchange exchange, String location) -> Future<void> {
     exchange.set_header("Location", location);
     return exchange.respond(303, "text/plain; charset=utf-8", "");
   }

@@ -20,7 +20,7 @@ define isoactor HomePage as
     val page_fragment = spin_html.Html.fragment(arr[head, body]);
     val page_root = spin_html.Html.html(borrow! page_fragment);
     val page = spin_html.Html.document(borrow! page_root);
-    val Future<void> response = spin.render_html(borrow! request, 200, borrow! page);
+    val Future<void> response = spin.render_html(borrow! mut request, 200, borrow! page);
     await response;
     self.end();
     return;
