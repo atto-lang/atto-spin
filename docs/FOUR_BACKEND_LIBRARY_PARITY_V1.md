@@ -212,3 +212,28 @@ require dependency package authority or source features outside the linked
 profile, including classes, tagged sums and actors. Full Spin execution
 across all four backends remains open.
 [Cranelift compiler draft](https://github.com/atto-lang/atto-source.cranelift/pull/865)
+
+## Java execution of the complete Spin entrypoint inventory
+
+Spin `71f857722560031ee18a184b263a911276d5dba3` (tree
+`f9187ed2e9a852f48c2e282d05740b50f74aaed3`) transfers the exchange into
+`Application.dispatch` with `take!`. Middleware still receives a scoped
+exclusive loan for each hook. The concurrent fixture declares a readonly
+dispatcher receiver and gives each supervisor lane ownership of one exchange.
+The candidate replay now runs that fixture over loopback.
+
+Java `59ae3089fa4b349c35e56d83994dfdf1a64aacf5` (tree
+`a4d73d22d6c72afa333efbf0c79c90bde52eb8a2`) passed 35 focused HTTP runtime
+tests. A clean JDK 25 build on macOS arm64 checked 11 entrypoints and three
+imported modules. The HTML golden, HTML text guest, router golden and 127
+HTTP integration checks passed. The four-lane fixture served 16 shared and
+16 isolated actor requests and emitted 32 routing samples. It completed all
+33 exchanges including shutdown, with zero rejections, zero active exchanges
+after shutdown and a peak of 12 active exchanges.
+
+The same Java class build ran the six other entrypoints under GraalVM 25 on
+Linux arm64 in an offline container. Both HTTP examples returned the expected
+bodies, including escaped HTML. The load, pooled, profiled pooled and
+sustained pool fixtures served their configured actor modes and shut down.
+All eleven entrypoints have execution evidence across these two runs.
+[Java compiler candidate](https://github.com/atto-lang/atto-source.java/commit/59ae3089fa4b349c35e56d83994dfdf1a64aacf5)
