@@ -1,0 +1,17 @@
+import module spin_html_text from "../src/render/html_text.atto";
+
+pub fnc main(): int {
+  val String suffix = "é😀中\u0000";
+  val String hostile = "<script>alert('x') && \"y\"</script>" + suffix;
+  val String escaped = spin_html_text.escape(hostile);
+  if escaped != "&lt;script&gt;alert(&#39;x&#39;) &amp;&amp; &quot;y&quot;&lt;/script&gt;é😀中\uFFFD"; then
+    return 1;
+  fi
+  if spin_html_text.escape("&amp;") != "&amp;amp;"; then
+    return 2;
+  fi
+  if spin_html_text.escape("") != ""; then
+    return 3;
+  fi
+  return 42;
+}

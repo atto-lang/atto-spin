@@ -1,0 +1,13 @@
+define pub module spin_html_text as
+  pub fnc escape(String text): String {
+    // Escape '&' first so inserted entities are never escaped again.
+    // Preserve Unicode and replace NUL before emitting HTML.
+    return text
+      .replace_literal("\u0000", "\uFFFD")
+      .replace_literal("&", "&amp;")
+      .replace_literal("<", "&lt;")
+      .replace_literal(">", "&gt;")
+      .replace_literal("\"", "&quot;")
+      .replace_literal("'", "&#39;");
+  }
+end
