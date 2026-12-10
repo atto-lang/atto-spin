@@ -105,3 +105,31 @@ and pooled shared and isolated actors, verified its scheduler work header on
 104 dispatches, and reported 101 pooled workers created, one reuse and zero
 active exchanges after shutdown. This was a loopback functional run.
 `tests/profiled-concurrent-server.atto` remains blocked on `HttpServer.serve`.
+
+## Hosted replay and native compiler follow-up
+
+At Spin `c12b335608b5de35ee6a93d32b2cff28f458eeb3` (tree
+`a30b087bd684af337af2c6a5aaec86fe43af9d12`), the Linux Java hosted
+replay passed the router golden and all 127 HTTP integration checks.
+The replay failed the full entrypoint gate because the concurrent profiling
+guest calls the unavailable `HttpServer.serve`. The pin preflight passed.
+[Java replay](https://github.com/atto-lang/atto-spin/actions/runs/48588061039)
+[Pin preflight](https://github.com/atto-lang/atto-spin/actions/runs/48588061113)
+
+- LLVM candidate `04c978d2645094602e697abe1e54049f8f523dd6` (tree
+  `54e95f85248a6005b788884409f47c11e7371204`) compiled a private
+  `receive(ActorMail<int>)` to native machine code. The native scheduler
+  dispatched the handler through a checked actor frame, and the HTTP
+  example returned the guest-written status over TCP. Eight targeted
+  CTests passed, including the release and sanitizer TCP suites. The
+  Spin scalar control passed. All ten Spin entrypoints still fail the
+  LLVM C++ frontend, including the guests that need string mail.
+  [LLVM compiler draft](https://github.com/atto-lang/atto-source.llvm/pull/2046)
+- Cranelift candidate `8ae8b36bf16a23a07280389b0d105d3d8d816d5e` (tree
+  `f70fb81109a2a18fa6458a2530b0f7b97457fdd9`) executed a guest that
+  returned 42 through separately compiled public modules and private
+  helpers. Four targeted suites passed 41 tests, with one receipt-dependent
+  test ignored. The broad suite stopped at three macOS failures that also
+  reproduced on the parent compiler. The Spin scalar control passed. All
+  ten Spin entrypoints still fail at package or import admission.
+  [Cranelift compiler draft](https://github.com/atto-lang/atto-source.cranelift/pull/865)
