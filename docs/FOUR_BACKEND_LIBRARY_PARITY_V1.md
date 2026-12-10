@@ -94,3 +94,14 @@ shut down with zero active exchanges. The concurrent profiling fixture
 still requires `HttpServer.serve`, and the sustained pool fixture still
 requires the old server-level pool counters. The native backend probes
 still reject all ten Spin entrypoints.
+
+The sustained-pool follow-up tested Spin
+`25e705e593cc90a3d17aa889b710eb87ee5c3a90` (tree
+`4e4a06fb9dbe0cc67764bc3435a7fcd396af5388`) and Java
+`1d704dcc15ebcf78fe1aece7b92b904e45c517fc` (tree
+`de7690748dcb0d9332c5524c587d0e4ffad28ff3`). Java checks nine entrypoints and
+still passes 127 HTTP integration checks. The sustained guest exercised fresh
+and pooled shared and isolated actors, verified its scheduler work header on
+104 dispatches, and reported 101 pooled workers created, one reuse and zero
+active exchanges after shutdown. This was a loopback functional run.
+`tests/profiled-concurrent-server.atto` remains blocked on `HttpServer.serve`.
