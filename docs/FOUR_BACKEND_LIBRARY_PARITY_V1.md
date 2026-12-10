@@ -63,3 +63,22 @@ Never move hosted networking or scheduler calls into core. Core is allocation-fr
 Spin draft #5 owns sustained keep-alive and pool benchmarking (including source changes); #6 owns Java exact-head framing replay and changes the integration harness. This draft adds a separate replay entrypoint and migration contract; it does not modify either draft's existing files or replace their assertions. Reconcile the current integration harness and sustained-load changes before final qualification; perform the organization-wide semantic overlap audit before merge.
 
 No guest source changes or support promotions are included in this first stage.
+
+## December 10 candidate replay
+
+Spin source `81a1d54cc936a7c0c5da68e344b7d66486ce6ffb`, tree
+`23c014f9d03ecd8143ee168665eadec212831257`, was replayed on macOS arm64.
+The router gitlink is `db1e7b9fb63d5362aaf543806e170f46cdf20055`.
+The consulted specification is `97b4bdcd1f5f2f8b3cde5d3cc862b67fb7071adf`.
+
+| Backend | Compiler candidate | Executed result | Remaining Spin work |
+| --- | --- | --- | --- |
+| Java | `c3d8b32019bbd11fd454057ebd0f3938b8b4a943` | JDK 25.0.4.1. Builder and HTML guests, router golden, and 127 HTTP integration checks passed. The resumed-condition catch fix passed 45 Java tests. | Seven of ten entrypoints check. The two profiling servers require `http_queued_ns`. The sustained pool server requires `pooled_created` and the legacy server-wide counter API. |
+| LLVM | `c62dcf2271317a21a40c0be599c3f4c0c46fbd8f` | LLVM 20.1.8. Compiled native HTTP actors passed release and sanitizer tests. The scheduler, VM bootstrap, frame failure and exchange ownership tests also passed, nine CTests in total. | Rust and C++ compiler entrypoints reject the Spin package. The Rust path lacks general package imports. The C++ path lacks the typed receive and scoped interface surface required by Spin. |
+| .NET | `fd834b418769c08c8290f129ca942c5ccc7713e0` | .NET SDK 10.0.404. The closed HTTP-handler compiler produced a NativeAOT executable that served 32 responses, resumed all 32 actors and reclaimed live exchanges and actor allocations. | General module mode rejects ownership bangs and collection operations used by Spin. The HTTP-handler emitter still relies on a host-owned router and listener. |
+| Cranelift | `01898eed61e147c5f1ca4374b1f2942954991d03` | Rust 1.99.1. Linked scalar guests with nested comment trivia executed through real native calls. The import, HTTP admission and completion suites passed 49 tests, with two receipt-dependent tests ignored. | Spin still requires named module, class and actor lowering. The CLI rejects Spin at the module profile gate. |
+
+The Java replay exits nonzero because it requires all ten entrypoint checks.
+The three native backends each passed a compiled scalar control and rejected
+the ten Spin entrypoints. The backend capability manifest continues to describe
+its historical pins.
