@@ -82,3 +82,15 @@ The Java replay exits nonzero because it requires all ten entrypoint checks.
 The three native backends each passed a compiled scalar control and rejected
 the ten Spin entrypoints. The backend capability manifest continues to describe
 its historical pins.
+
+The follow-up replay tested Spin `657eabbd34958357dfb15ca0acabd84ca6d0f212`
+(tree `7a8f6235c88a0103201f641f1efac9794b571a5f`), Java
+`ffe3557ace4bc7f22a5c216148862e44d4df647c` (tree
+`9e73de4d25fcbbbdb30b1db6afb1829bb33e6c8f`) and OTel
+`0620995af5a0afe0a6e3a607dfe4806c79bb5b53`. Java again passed all 127
+HTTP integration checks and now checks eight of ten entrypoints. The pooled
+profiling guest served both actor kinds, emitted accept timing metrics and
+shut down with zero active exchanges. The concurrent profiling fixture
+still requires `HttpServer.serve`, and the sustained pool fixture still
+requires the old server-level pool counters. The native backend probes
+still reject all ten Spin entrypoints.
