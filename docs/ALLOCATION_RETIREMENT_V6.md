@@ -1,0 +1,2 @@
+# Allocation retirement V6
+Local execution from preceding pass: 27 reachable states, 648 transitions, 432 stale-generation checks and five detected defective variants. A cancelled allocation may still complete; retirement is blocked until acknowledgement and cleanup. Publication, completion, cancellation and reclamation are abstract atomic steps. No real allocator, memory ordering, compiler or guest proof. Companion to V4/V5; exact new-head CI pending.

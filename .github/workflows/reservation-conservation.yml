@@ -1,0 +1,57 @@
+name: Spin reservation credit conservation
+on:
+  pull_request:
+    paths:
+      - 'verification/reservation-conservation-v4.mjs'
+      - 'verification/reservation-induction-v5*'
+      - 'verification/allocation-retirement-v6.mjs'
+      - 'verification/allocation-credit-composition-v7.mjs'
+      - 'verification/allocation-credit-capacity-sweep-v8.mjs'
+      - 'verification/allocation-credit-induction-v9*'
+      - 'verification/credit-model-correspondence-v10.mjs'
+      - '.github/workflows/reservation-conservation.yml'
+      - 'scripts/verify_ci_checkout_head.sh'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          submodules: false
+      - name: Verify exact source identity
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: bash scripts/verify_ci_checkout_head.sh
+      - name: Execute bounded model with negative controls
+        run: |
+          set -euo pipefail
+          node verification/reservation-conservation-v4.mjs
+          node verification/allocation-retirement-v6.mjs
+          node verification/allocation-credit-composition-v7.mjs
+          node verification/allocation-credit-capacity-sweep-v8.mjs
+          node verification/credit-model-correspondence-v10.mjs
+      - name: Install Z3
+        run: sudo apt-get update && sudo apt-get install -y z3
+      - name: Verify symbolic induction and mutation outcomes
+        run: |
+          set -euo pipefail
+          z3 --version
+          result="$(mktemp)"
+          trap 'rm -f "$result"' EXIT
+          z3 -smt2 verification/reservation-induction-v5.smt2 > "$result"
+          diff -u verification/reservation-induction-v5.expected "$result"
+          cat "$result"
+      - name: Verify three-resource induction and defect controls
+        run: |
+          set -euo pipefail
+          result="$(mktemp)"
+          trap 'rm -f "$result"' EXIT
+          z3 -smt2 verification/allocation-credit-induction-v9.smt2 > "$result"
+          diff -u verification/allocation-credit-induction-v9.expected "$result"
+          cat "$result"
