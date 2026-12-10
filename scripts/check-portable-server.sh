@@ -46,7 +46,7 @@ while IFS= read -r -d '' path; do
       printf 'MODULE (checked through imports): %s\n' "$path"
       modules=$((modules + 1))
       ;;
-    examples/*|tests/*)
+    examples/*|tests/*|verification/html_text.atto)
       printf 'CHECK: %s\n' "$path"
       if ! run "$adapter" --check --platform=server "$root/$path"; then
         failed=$((failed + 1))
@@ -57,12 +57,16 @@ while IFS= read -r -d '' path; do
   esac
 done < "$inventory"
 [[ $modules -gt 0 && $programs -gt 0 ]] || die 'empty source inventory'
-for required in tests/builder_contracts_20261101.atto tests/html_render.atto tests/server.atto; do
+for required in tests/builder_contracts_20261101.atto tests/html_render.atto tests/server.atto verification/html_text.atto; do
   git ls-files --error-unmatch -- "$required" >/dev/null || die "missing required fixture: $required"
 done
 run "$adapter" --platform=server "$root/tests/builder_contracts_20261101.atto"
 render_output="$(run "$adapter" --platform=server "$root/tests/html_render.atto")"
 [[ $render_output == HTML_RENDER_OK ]] || die 'HTML golden output differs'
+text_status=0
+run "$adapter" --platform=server "$root/verification/html_text.atto" || text_status=$?
+[[ $text_status -eq 42 ]] || die "HTML text guest returned $text_status, expected 42"
+printf 'HTML_TEXT_GUEST_PASS=42\n'
 # Reuse the existing black-box HTTP suite and its current assertions. It starts
 # the real guest through the same adapter; no new host substitute is provided.
 export ORESLANG_COMPILER="$adapter"
