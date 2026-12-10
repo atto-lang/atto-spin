@@ -88,7 +88,7 @@ pub susp fnc main(): void {
     val int queued = request.http_queued_ns;
     val int accept_ready = request.accept_ready_ns;
     val int dispatching = process.monotonic_ns();
-    app.dispatch(request);
+    app.dispatch(take! request);
     val int dispatched = process.monotonic_ns();
     if sampled; then
       otel.metric("spin-profile", trace, "http.admission_to_queue", "histogram", "ns", queued - admitted);

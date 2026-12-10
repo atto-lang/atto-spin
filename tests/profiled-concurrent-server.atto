@@ -6,7 +6,7 @@ define actor SharedLoad as
   let String identity = "";
   let bool reused = false;
   receive(ActorMail<String> mail): void {
-    if self.identity == ""; then self.identity = process.unique_id(); fi
+    if self.identity == "" do self.identity = process.unique_id(); fi
     val request = http.claim(mail.value);
     val bool sampled = request.header("X-Profile") == "yes";
     val int claimed = process.monotonic_ns();
@@ -20,7 +20,7 @@ define actor SharedLoad as
     val int responding = process.monotonic_ns();
     await request.respond(200, "text/plain", "ok\n");
     val int finished = process.monotonic_ns();
-    if sampled; then
+    if sampled do
       otel.metric("spin-profile-shared", trace, "admission.to_claim", "histogram", "ns", claimed - admitted);
       otel.metric("spin-profile-shared", trace, "mailbox.move_to_claim", "histogram", "ns", mailbox);
       otel.metric("spin-profile-shared", trace, "actor.prepare", "histogram", "ns", responding - claimed);
@@ -35,7 +35,7 @@ define isoactor IsolatedLoad as
   let String identity = "";
   let bool reused = false;
   receive(ActorMail<String> mail): void {
-    if self.identity == ""; then self.identity = process.unique_id(); fi
+    if self.identity == "" do self.identity = process.unique_id(); fi
     val request = http.claim(mail.value);
     val bool sampled = request.header("X-Profile") == "yes";
     val int claimed = process.monotonic_ns();
@@ -49,7 +49,7 @@ define isoactor IsolatedLoad as
     val int responding = process.monotonic_ns();
     await request.respond(200, "text/plain", "ok\n");
     val int finished = process.monotonic_ns();
-    if sampled; then
+    if sampled do
       otel.metric("spin-profile-isolated", trace, "admission.to_claim", "histogram", "ns", claimed - admitted);
       otel.metric("spin-profile-isolated", trace, "mailbox.move_to_claim", "histogram", "ns", mailbox);
       otel.metric("spin-profile-isolated", trace, "actor.prepare", "histogram", "ns", responding - claimed);
@@ -64,9 +64,9 @@ pub define class ProfileDispatcher as
   val spin.Application app;
   val HttpServer server;
   pub constructor(spin.Application app, HttpServer server) { self.app = app; self.server = server; }
-  pub dispatch(HttpExchange mut request): void {
+  pub dispatch(self, take! HttpExchange mut request) -> void {
     val int resumed = process.monotonic_ns();
-    if request.target == "/__stop"; then
+    if request.target == "/__stop" do
       request.respond(200, "text/plain", "stop");
       self.server.shutdown(1000);
       return;
@@ -77,9 +77,9 @@ pub define class ProfileDispatcher as
     val int queued = request.http_queued_ns;
     val int accept_ready = request.accept_ready_ns;
     val int dispatching = process.monotonic_ns();
-    self.app.dispatch(request);
+    self.app.dispatch(take! request);
     val int dispatched = process.monotonic_ns();
-    if sampled; then
+    if sampled do
       otel.metric("spin-profile", trace, "http.admission_to_queue", "histogram", "ns", queued - admitted);
       otel.metric("spin-profile", trace, "http.queue", "histogram", "ns", accept_ready - queued);
       otel.metric("spin-profile", trace, "accept.ready_to_resume", "histogram", "ns", resumed - accept_ready);
@@ -104,7 +104,7 @@ pub define class ProfileDispatcher as
   }
 end
 
-pub susp fnc main(): void {
+pub susp fnc main() -> void {
   val builder = spin.builder();
   val shared = http_routing.path("/shared", arr[http_routing.literal("shared")]);
   val isolated = http_routing.path("/isolated", arr[http_routing.literal("isolated")]);

@@ -34,7 +34,7 @@ pub susp fnc main(): void {
   stdio.println(server.port);
   loop {
     val request = await server.accept();
-    app.dispatch(request);
+    app.dispatch(take! request);
   }
   return;
 }

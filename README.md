@@ -48,7 +48,7 @@ val app = builder.build().unwrap();
 val server = http.listen("127.0.0.1", 8080, 128, 1048576, 30000);
 loop {
   val request = await server.accept();
-  app.dispatch(request);
+  app.dispatch(take! request);
 }
 ```
 

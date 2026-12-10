@@ -73,7 +73,7 @@ define module spin as
       return;
     }
 
-    pub dispatch(HttpExchange mut exchange): void {
+    pub dispatch(self, take! HttpExchange mut exchange) -> void {
       try {
         val Array<String> segments = new Array<String>();
         for (let int i = 0; i < exchange.path_size; i++) {

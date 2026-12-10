@@ -143,7 +143,7 @@ pub susp fnc main(): void {
       await request.respond(200, "text/plain", "stopping");
       break;
     fi
-    app.dispatch(request);
+    app.dispatch(take! request);
   }
   await server.shutdown(1000);
   stdio.println(server.active);
