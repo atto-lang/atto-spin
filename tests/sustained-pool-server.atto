@@ -93,9 +93,9 @@ pub susp fnc main(): void {
   val freshIsolated = http_routing.path("/fresh/isolated", arr[http_routing.literal("fresh"), http_routing.literal("isolated")]);
   val pooledIsolated = http_routing.path("/pooled/isolated", arr[http_routing.literal("pooled"), http_routing.literal("isolated")]);
   builder.get(borrow! freshShared, http.handler("FreshShared")).unwrap();
-  builder.get(borrow! pooledShared, http.pool_handler("ReusedShared", /* BENCHMARK_POOL */ 100)).unwrap();
+  builder.get(borrow! pooledShared, http.handler("ReusedShared").pooled(/* BENCHMARK_POOL */ 100)).unwrap();
   builder.get(borrow! freshIsolated, http.handler("FreshIsolated")).unwrap();
-  builder.get(borrow! pooledIsolated, http.pool_handler("ReusedIsolated", /* BENCHMARK_POOL */ 100)).unwrap();
+  builder.get(borrow! pooledIsolated, http.handler("ReusedIsolated").pooled(/* BENCHMARK_POOL */ 100)).unwrap();
   val app = builder.build().unwrap();
   val server = http.listen("127.0.0.1", 0, /* BENCHMARK_ADMISSION */ 10000, 1024, 60000);
   stdio.println(server.port);
