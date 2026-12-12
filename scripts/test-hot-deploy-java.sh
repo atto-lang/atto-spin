@@ -13,6 +13,8 @@ pin="$(git -C "$root" show HEAD:HOT_DEPLOY_JAVA_REF)"
 cp="$src/target/classes:$(cat "$src/target/classpath.txt")"
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
-javac --add-modules jdk.httpserver -cp "$cp" -d "$out" "$root/verification/hot-deploy/SpinHotDeploy.java"
+javac --add-modules jdk.httpserver -cp "$cp" -d "$out" "$root/verification/hot-deploy/SpinHotDeploy.java" "$root/verification/hot-deploy/SpinAtomicRelease.java"
 printf 'SPIN_HEAD=%s\nHOT_DEPLOY_COMPILER_HEAD=%s\n' "$(git -C "$root" rev-parse HEAD)" "$pin"
 java --enable-native-access=ALL-UNNAMED --add-modules jdk.httpserver -Dpolyglot.engine.WarnInterpreterOnly=false -cp "$out:$cp" SpinHotDeploy "$root/examples/hot-deploy"
+
+java --enable-native-access=ALL-UNNAMED --add-modules jdk.httpserver -Dpolyglot.engine.WarnInterpreterOnly=false -cp "$out:$cp" SpinAtomicRelease "$root/examples/hot-deploy"

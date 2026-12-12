@@ -53,7 +53,7 @@ jobs:
           compiler="$RUNNER_TEMP/atto-source.java"
           git init "$compiler"
           git -C "$compiler" remote add origin https://github.com/atto-lang/atto-source.java.git
-          pin="38d7691d090051887c4df16c82fcd83f5327799f"
+          pin="31e131b319944080188d7d8708ebc20c106407bd"
           git -C "$compiler" fetch --depth=1 origin "$pin"
           git -C "$compiler" checkout --detach FETCH_HEAD
           test "$(git -C "$compiler" rev-parse HEAD)" = "$pin"
@@ -73,15 +73,23 @@ jobs:
         run: |
           set -euo pipefail
           compiler="$RUNNER_TEMP/atto-source.java"
-          (cd "$compiler"; mvn -B -ntp -Dtest=SpinScalarPolicyGuestTest -DfailIfNoTests=true clean test dependency:build-classpath -Dmdep.outputFile=target/classpath.txt)
+          (cd "$compiler"; mvn -B -ntp -Dtest=SpinScalarPolicyGuestTest,AllocStringLinkedGuestTest,AuditCallReceiverLoanTest -DfailIfNoTests=true clean test dependency:build-classpath -Dmdep.outputFile=target/classpath.txt)
           python3 - "$compiler" <<'PY'
           import sys, xml.etree.ElementTree as ET
           from pathlib import Path
           root = ET.parse(Path(sys.argv[1]) / 'target/surefire-reports/TEST-dev.oreslang.SpinScalarPolicyGuestTest.xml').getroot()
           assert all(root.attrib[k] == '0' for k in ('errors','failures','skipped'))
           assert {x.attrib['name'] for x in root.findall('testcase')} == {'explicitRegistryPackagesOriginalSourceBytes','allSharedPolicyFixturesExecuteWithActualImports'}
+          for name, minimum in [('AllocStringLinkedGuestTest',1),('AuditCallReceiverLoanTest',12)]:
+              report=ET.parse(Path(sys.argv[1]) / ('target/surefire-reports/TEST-dev.oreslang.'+name+'.xml')).getroot()
+              assert all(report.attrib[k]=='0' for k in ('errors','failures','skipped'))
+              assert int(report.attrib['tests']) >= minimum
           print('SPIN_SCALAR_REGISTERED_JVM_GUEST_PASS')
           PY
-          export SPIN_JAVA_CHECKOUT="$compiler" SPIN_JAVA_SHA="38d7691d090051887c4df16c82fcd83f5327799f"
+          export SPIN_JAVA_CHECKOUT="$compiler" SPIN_JAVA_SHA="31e131b319944080188d7d8708ebc20c106407bd"
+          # First execute the bounded renderer independently of HTTP telemetry.
+          bounded="$("$PWD/scripts/adapters/java-candidate.sh" --platform=server "$PWD/tests/bounded_html_text.atto")"
+          test "$bounded" = BOUNDED_HTML_TEXT_GUEST_PASS
+          printf '%s\n' "$bounded"
           bash scripts/check-portable-server.sh java "$(git rev-parse HEAD)" "$compiler" "$SPIN_JAVA_SHA" "$PWD/scripts/adapters/java-candidate.sh"
           echo SPIN_UPSTREAM_SCALAR_CANDIDATE_PASS
