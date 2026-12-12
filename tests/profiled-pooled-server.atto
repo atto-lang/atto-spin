@@ -1,4 +1,4 @@
-import module otel from "../dependencies/otel/src/otel";
+import module otel from "../dependencies/otel/src/otel.atto";
 import module spin from "../src/spin.atto";
 import module http_routing from "../dependencies/http-routing/src/http_routing.atto";
 
@@ -60,15 +60,15 @@ define isoactor IsolatedLoad as
   }
 end
 
-pub async routine main(): void {
+pub susp fnc main(): void {
   val builder = spin.builder();
   val shared = http_routing.path("/shared", arr[http_routing.literal("shared")]);
   val isolated = http_routing.path("/isolated", arr[http_routing.literal("isolated")]);
   val shared_handler = http.handler("SharedLoad").pooled(32);
   val isolated_handler = http.handler("IsolatedLoad").pooled(32);
-  val shared_registration = builder.get(rt borrow shared, shared_handler);
+  val shared_registration = builder.get(borrow! shared, shared_handler);
   shared_registration.unwrap();
-  val isolated_registration = builder.get(rt borrow isolated, isolated_handler);
+  val isolated_registration = builder.get(borrow! isolated, isolated_handler);
   isolated_registration.unwrap();
   val app = builder.build().unwrap();
   val server = http.listen("127.0.0.1", 0, 20000, 1024, 30000);
@@ -88,7 +88,7 @@ pub async routine main(): void {
     val int queued = request.http_queued_ns;
     val int accept_ready = request.accept_ready_ns;
     val int dispatching = process.monotonic_ns();
-    app.dispatch(request);
+    app.dispatch(take! request);
     val int dispatched = process.monotonic_ns();
     if sampled; then
       otel.metric("spin-profile", trace, "http.admission_to_queue", "histogram", "ns", queued - admitted);

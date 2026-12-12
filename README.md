@@ -48,7 +48,7 @@ val app = builder.build().unwrap();
 val server = http.listen("127.0.0.1", 8080, 128, 1048576, 30000);
 loop {
   val request = await server.accept();
-  app.dispatch(request);
+  app.dispatch(take! request);
 }
 ```
 
@@ -81,7 +81,11 @@ accepts any method supported by the router; `get` and `post` are conveniences.
 Static, parameter, and wildcard matching, strict slash handling, HEAD fallback,
 OPTIONS, 404, 405, and Allow synthesis come from the router.
 
-`builder.use(hook)` registers a `Fnc<bool(borrow HttpExchange)>` supervisor middleware.
+`builder.use(hook)` registers supervisor middleware. The canonical `.atto`
+API accepts an owned implementation of `Middleware` from `src/spin.atto`.
+Each `handle(borrow! mut HttpExchange request): bool` call borrows the exchange
+exclusively for that invocation. Historical `.ores` callers use the
+`Fnc<bool(borrow HttpExchange)>` registration API.
 Hooks run in registration order after routing metadata/captures are attached,
 including for framework-generated errors and OPTIONS. On an unmatched request,
 `operation_id` is set **before** middleware to `spin.404`, `spin.405`,

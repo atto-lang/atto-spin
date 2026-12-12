@@ -23,12 +23,12 @@ define isoactor IsolatedLoad as
   }
 end
 
-pub async routine main(): void {
+pub susp fnc main(): void {
   val builder = spin.builder();
   val shared = http_routing.path("/shared", arr[http_routing.literal("shared")]);
   val isolated = http_routing.path("/isolated", arr[http_routing.literal("isolated")]);
-  builder.get(rt borrow shared, http.handler("SharedLoad")).unwrap();
-  builder.get(rt borrow isolated, http.handler("IsolatedLoad")).unwrap();
+  builder.get(borrow! shared, http.handler("SharedLoad")).unwrap();
+  builder.get(borrow! isolated, http.handler("IsolatedLoad")).unwrap();
   val app = builder.build().unwrap();
   val server = http.listen("127.0.0.1", 0, /* BENCHMARK_CAPACITY */ 300, 1024, 30000);
   stdio.println(server.port);
@@ -40,7 +40,7 @@ pub async routine main(): void {
       await request.respond(200, "text/plain", "stop");
       break;
     fi
-    app.dispatch(request);
+    app.dispatch(take! request);
   }
   await server.shutdown(1000);
   stdio.println("SERVER_COUNTERS");

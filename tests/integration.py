@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Black-box HTTP checks against native Oreslang actors; no simulated compiler."""
-import contextlib, concurrent.futures, http.client, json, os, pathlib, queue, socket, subprocess, threading, time
+import argparse, contextlib, concurrent.futures, http.client, json, os, pathlib, queue, socket, subprocess, tempfile, threading, time
 import transport_security
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -153,4 +153,76 @@ def main():
                 try: server.wait(timeout=5)
                 except subprocess.TimeoutExpired: server.kill(); server.wait()
 
-if __name__ == '__main__': main()
+def concurrent_profile():
+    fixture = ROOT / 'tests/profiled-concurrent-server.atto'
+    command = [COMPILER, '--platform=server', '--allow-net=127.0.0.1:0', str(fixture)]
+    with tempfile.TemporaryFile(mode='w+') as errors, subprocess.Popen(
+            command, cwd=ROOT, stdout=subprocess.PIPE, stderr=errors, text=True) as server:
+        lines, port_line = [], queue.Queue()
+
+        def collect():
+            for line in server.stdout:
+                lines.append(line.strip())
+                if len(lines) == 1:
+                    port_line.put(lines[0])
+            if not lines:
+                port_line.put(None)
+
+        reader = threading.Thread(target=collect, daemon=True)
+        reader.start()
+        try:
+            port = int(port_line.get(timeout=20))
+
+            def request(path):
+                with contextlib.closing(http.client.HTTPConnection('127.0.0.1', port, timeout=8)) as conn:
+                    conn.request('GET', path, headers={'X-Profile': 'yes'})
+                    response = conn.getresponse()
+                    return response.status, response.getheader('X-Actor-Mode'), response.read()
+
+            modes = ['shared', 'isolated'] * 16
+            with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool:
+                replies = list(pool.map(request, ['/' + mode for mode in modes]))
+            for mode, reply in zip(modes, replies):
+                if reply != (200, mode, b'ok\n'):
+                    raise AssertionError(f'unexpected {mode} response {reply!r}')
+            if request('/__stop') != (200, None, b'stop'):
+                raise AssertionError('concurrent fixture did not acknowledge shutdown')
+            if server.wait(timeout=12) != 0:
+                raise AssertionError(f'concurrent fixture exited with {server.returncode}')
+            reader.join(timeout=2)
+            start = lines.index('SERVER_COUNTERS') + 1
+            counters = tuple(map(int, lines[start:start + 5]))
+            accepted, rejected, completed, active, peak = counters
+            expected = len(modes) + 1  # Include the shutdown exchange.
+            if counters[:4] != (expected, 0, expected, 0) or not 2 <= peak <= accepted:
+                raise AssertionError(f'unexpected concurrent fixture counters {counters}')
+            records = [json.loads(line) for line in lines if line.startswith('{')]
+            routed = sum(record.get('name') == 'routing.dispatch' for record in records)
+            if routed != len(modes):
+                raise AssertionError(f'expected {len(modes)} routing samples, got {routed}')
+            print(json.dumps({'fixture': fixture.name, 'shared': modes.count('shared'),
+                              'isolated': modes.count('isolated'),
+                              'accepted': accepted, 'completed': completed, 'active': active,
+                              'peak_active': peak, 'routing_samples': routed, 'result': 'PASS'}))
+        except Exception:
+            errors.seek(0)
+            print(errors.read()[-16000:])
+            raise
+        finally:
+            if server.poll() is None:
+                server.terminate()
+                try:
+                    server.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    server.kill()
+                    server.wait()
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--concurrent-profile', action='store_true')
+    args = parser.parse_args()
+    if args.concurrent_profile:
+        concurrent_profile()
+    else:
+        main()
