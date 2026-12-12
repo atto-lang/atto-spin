@@ -9,3 +9,5 @@ Guest tests cover exact output, malformed input, Unicode, logical/transient limi
 SMT arithmetic model executed locally via libz3.so.4: three UNSAT counterexample queries, three SAT controls. Git blob 70133a47793892a967896d4ccda2c53314ffa234. Not a guest refinement or allocator proof. Guest and hosted CI NOT_EXECUTED.
 
 Next: actual allocator-owned octet storage, verified capacity receipts and failure injection, bounded HTTP streaming and independent backend qualification.
+
+The separate `upstream-scalar-candidate.yml` workflow builds exact Java #3590 candidate 38d7691d090051887c4df16c82fcd83f5327799f and runs its actual JUnit module tests followed by Spin guest replay. This is an explicit candidate replay, not a main pin update or an assertion that #3590 is merged. Default pin remains unchanged.
