@@ -15,7 +15,6 @@ import time
 def quantile(values, fraction):
     if not values:
         return None
-    values = sorted(values)
     return round(values[min(len(values)-1, math.ceil(len(values)*fraction)-1)], 3)
 
 async def one(reader, writer, host, path, expected_mode, timeout):
@@ -66,36 +65,49 @@ async def benchmark(args):
     # The sustained interval starts only AFTER all client tasks are created.
     # At 10k clients, construction time must not eat into measured load.
     ready = asyncio.Event()
+    warmup_seconds = getattr(args, 'warmup', 0.0)
+    measurement_start = None
     deadline = None
     results = {'attempts':0,'successes':0,'status':Counter(),'errors':Counter(),
                'connections':0,'reused_connections':0,'latencies_ms':[]}
+    warmup = {'attempts':0,'successes':0,'status':Counter(),'errors':Counter(),
+              'connections':0,'reused_connections':0}
+
+    def current_window():
+        return warmup if time.monotonic() < measurement_start else results
+
     async def worker():
         await ready.wait()
         reader = writer = None
         served = 0
         while time.monotonic() < deadline:
             if writer is None:
+                opening = current_window()
                 try:
                     reader, writer = await asyncio.wait_for(
                         asyncio.open_connection(args.host,args.port), args.timeout)
-                    results['connections'] += 1
+                    opening['connections'] += 1
                     served = 0
                 except Exception as exc:
-                    results['attempts'] += 1
-                    results['errors'][type(exc).__name__] += 1
+                    opening['attempts'] += 1
+                    opening['errors'][type(exc).__name__] += 1
                     await asyncio.sleep(.01)
                     continue
-            results['attempts'] += 1
+            if time.monotonic() >= deadline:
+                break
+            window = current_window()
+            window['attempts'] += 1
             try:
                 elapsed, status, valid, connection = await one(
                     reader,writer,args.host,args.path,args.mode,args.timeout)
-                results['status'][str(status)] += 1
+                window['status'][str(status)] += 1
                 if valid:
-                    results['successes'] += 1
-                    results['latencies_ms'].append(elapsed)
-                    if served: results['reused_connections'] += 1
+                    window['successes'] += 1
+                    if window is results:
+                        results['latencies_ms'].append(elapsed)
+                    if served: window['reused_connections'] += 1
                 else:
-                    results['errors']['invalid_response'] += 1
+                    window['errors']['invalid_response'] += 1
                 served += 1
                 if connection == 'close':
                     writer.close()
@@ -103,7 +115,7 @@ async def benchmark(args):
                     except Exception: pass
                     reader = writer = None
             except Exception as exc:
-                results['errors'][type(exc).__name__] += 1
+                window['errors'][type(exc).__name__] += 1
                 writer.close()
                 try: await writer.wait_closed()
                 except Exception: pass
@@ -113,15 +125,17 @@ async def benchmark(args):
             try: await writer.wait_closed()
             except Exception: pass
     workers = [asyncio.create_task(worker()) for _ in range(args.concurrency)]
-    started = time.monotonic()
-    deadline = started + args.duration
+    measurement_start = time.monotonic() + warmup_seconds
+    deadline = measurement_start + args.duration
     ready.set()
     await asyncio.gather(*workers)
-    elapsed = time.monotonic()-started
-    values=results.pop('latencies_ms')
+    elapsed = time.monotonic()-measurement_start
+    values = results.pop('latencies_ms')
+    values.sort()
     results['status']=dict(results['status'])
     results['errors']=dict(results['errors'])
     results.update(duration_requested_s=args.duration,elapsed_s=round(elapsed,3),
+                   warmup_requested_s=warmup_seconds,warmup=warmup,
                    concurrency=args.concurrency,mode=args.mode,
                    successful_rps=round(results['successes']/elapsed,3),
                    mean_ms=round(statistics.mean(values),3) if values else None,
@@ -138,17 +152,22 @@ def main():
     parser.add_argument('--path',default=None)
     parser.add_argument('--mode',choices=['shared','isolated'],required=True)
     parser.add_argument('--duration',type=float,default=180)
+    parser.add_argument('--warmup',type=float,default=0)
     parser.add_argument('--concurrency',type=int,required=True)
     parser.add_argument('--timeout',type=float,default=30)
     parser.add_argument('--output',required=True)
     args=parser.parse_args()
     if args.duration<=0 or args.concurrency<1 or args.timeout<=0:
         parser.error('duration, concurrency and timeout must be positive')
+    if not math.isfinite(args.warmup) or args.warmup < 0:
+        parser.error('warmup must be finite and nonnegative')
     if args.path is None: args.path='/'+args.mode
     result=asyncio.run(benchmark(args))
     with open(args.output,'w') as out: json.dump(result,out,indent=2);out.write('\n')
     print(json.dumps(result))
     # Rounded success_rate is presentation-only: never let rounding hide errors.
-    if result['attempts'] != result['successes']: raise SystemExit(1)
+    if (result['attempts'] != result['successes']
+            or result['warmup']['attempts'] != result['warmup']['successes']):
+        raise SystemExit(1)
 
 if __name__=='__main__':main()

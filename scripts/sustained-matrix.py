@@ -11,6 +11,7 @@ import json
 import math
 import os
 from pathlib import Path
+import platform
 import queue
 import re
 import subprocess
@@ -61,6 +62,12 @@ def violations(result, runtime, pool_size, mode):
         failures.append("attempts and successes differ or too few requests")
     if result.get("errors") or result.get("status") != {"200": result["successes"]}:
         failures.append("invalid responses or non-200 HTTP status")
+    warmup = result.get("warmup", {})
+    warmup_successes = warmup.get("successes", 0)
+    if ((result.get("warmup_requested_s", 0) and not warmup_successes)
+            or warmup.get("attempts", 0) != warmup_successes or warmup.get("errors")
+            or (warmup_successes and warmup.get("status") != {"200": warmup_successes})):
+        failures.append("invalid warmup responses or non-200 HTTP status")
     if result.get("reused_connections", 0) <= 0:
         failures.append("no HTTP connection reuse measured")
     if runtime["active_after_shutdown"] != 0:
@@ -76,9 +83,10 @@ def violations(result, runtime, pool_size, mode):
     other = "isolated" if mode == "shared" else "shared"
     if runtime["created_" + other] != 0 or runtime["reused_" + other] != 0:
         failures.append("unexercised actor pool unexpectedly received work")
-    if runtime["accepted"] != result["successes"] + 1 or runtime["completed"] != runtime["accepted"]:
+    total_successes = warmup_successes + result["successes"]
+    if runtime["accepted"] != total_successes + 1 or runtime["completed"] != runtime["accepted"]:
         failures.append("accepted/completed must account for every verified request and one stop exchange")
-    if runtime["created_" + mode] + runtime["reused_" + mode] != result["successes"]:
+    if runtime["created_" + mode] + runtime["reused_" + mode] != total_successes:
         failures.append("actor creation and reuse must account for every verified request")
     return failures
 
@@ -191,7 +199,7 @@ def run_trial(args, concurrency, mode, env, output):
                     options = argparse.Namespace(
                         host="127.0.0.1", port=port, path="/pooled/" + mode,
                         mode=mode, concurrency=concurrency,
-                        duration=args.duration, timeout=30)
+                        duration=args.duration, warmup=args.warmup, timeout=30)
                     result = await client.benchmark(options)
                 finally:
                     resources = sampler.finish()
@@ -210,7 +218,9 @@ def run_trial(args, concurrency, mode, env, output):
             if failed:
                 raise AssertionError("; ".join(failed))
             print(json.dumps({"tag": tag, "result": "PASS", "attempts": result["attempts"],
-                              "successes": result["successes"], "runtime": runtime}), flush=True)
+                              "successes": result["successes"], "warmup": result["warmup"],
+                              "successful_rps": result["successful_rps"], "p99_ms": result["p99_ms"],
+                              "runtime": runtime}), flush=True)
         finally:
             (output / (tag + ".stdout.log")).write_text("\n".join(stdout) + "\n")
             if process and process.poll() is None:
@@ -227,6 +237,7 @@ def main():
     parser.add_argument("--concurrency", default="100,1000,10000")
     parser.add_argument("--modes", nargs="+", choices=("shared", "isolated"), default=["shared", "isolated"])
     parser.add_argument("--duration", type=float, default=180.0)
+    parser.add_argument("--warmup", type=float, default=0.0)
     parser.add_argument("--pool-size", type=int, default=100)
     parser.add_argument("--capacity", type=int, default=10000)
     parser.add_argument("--candidate-java", action="store_true", help="use the separately pinned Java candidate adapter, not historical SOURCE_REF")
@@ -238,6 +249,8 @@ def main():
         parser.error("concurrency must be a comma-separated list of integers")
     if not math.isfinite(args.duration) or args.duration <= 0 or not concurrencies or len(set(concurrencies)) != len(concurrencies):
         parser.error("duration and unique concurrency values are required")
+    if not math.isfinite(args.warmup) or args.warmup < 0:
+        parser.error("warmup must be finite and nonnegative")
     if any(n < 1 or n > 10000 or n > args.capacity for n in concurrencies):
         parser.error("concurrency must be 1..10000 and no greater than admission capacity")
     if args.out.resolve().is_relative_to(ROOT.resolve()):
@@ -248,16 +261,21 @@ def main():
     pins = verify_sources(args.candidate_java)
     args.out.mkdir(parents=True, exist_ok=False)
     env = os.environ.copy()
+    java_bin = env.get("SPIN_JAVA_BIN" if args.candidate_java else "ORES_JAVA", "java")
     env["JAVA_TOOL_OPTIONS"] = env.get("JAVA_TOOL_OPTIONS", "") + \
         " -Xms256m -Xmx3g -Djdk.httpserver.maxConnections=20000 -Dsun.net.httpserver.maxIdleConnections=20000"
     metadata = {
         **pins,
         "fixture_sha256": hashlib.sha256(FIXTURE.read_bytes()).hexdigest(),
         "client_sha256": hashlib.sha256((ROOT / "scripts/sustained-client.py").read_bytes()).hexdigest(),
-        "config": {"duration_s": args.duration, "concurrencies": concurrencies,
+        "config": {"duration_s": args.duration, "warmup_s": args.warmup, "concurrencies": concurrencies,
                    "modes": args.modes, "pool_size": pool, "capacity": capacity},
+        "host": {"os": platform.system(), "release": platform.release(), "arch": platform.machine()},
+        "java_version": subprocess.check_output(
+            [java_bin, "-version"], stderr=subprocess.STDOUT, text=True
+        ).strip(),
         "java_options": env["JAVA_TOOL_OPTIONS"],
-        "scope": "real Java interpreter guest on one Linux runner; no retries; no native-image/LLVM parity"
+        "scope": "pinned Java guest and closed-loop verifier on one host"
     }
     (args.out / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")
     failed = []

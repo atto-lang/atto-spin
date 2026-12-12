@@ -72,7 +72,7 @@ jobs:
           git -C "$spec_dir" fetch --depth=1 origin "$spec_pin"
           git -C "$spec_dir" checkout --detach FETCH_HEAD
           test "$(git -C "$spec_dir" rev-parse HEAD)" = "$spec_pin"
-          printf 'SPEC_VERIFIED_HEAD=%s\nSPEC_VERIFIED_TREE=%s\n' "$spec_pin" "$(git -C "$spec_dir" rev-parse HEAD^{tree})"
+          printf 'SPEC_VERIFIED_HEAD=%s\nSPEC_VERIFIED_TREE=%s\n' "$spec_pin" "$(git -C "$spec_dir" rev-parse 'HEAD^{tree}')"
       - name: Host benchmark and receipt tests
         run: |
           set -euo pipefail
@@ -87,9 +87,17 @@ jobs:
           set -euo pipefail
           compiler="$RUNNER_TEMP/atto-source.java"
           bash scripts/replay-spec-tip-java.sh "$compiler"
-          export SPIN_JAVA_CHECKOUT="$compiler" SPIN_JAVA_SHA="$(git show HEAD:JAVA_SPEC_TIP_REF)"
+          SPIN_JAVA_SHA="$(git show HEAD:JAVA_SPEC_TIP_REF)"
+          export SPIN_JAVA_CHECKOUT="$compiler" SPIN_JAVA_SHA
           if [[ "$FULL_MATRIX" == true ]]; then
-            python3 -B scripts/sustained-matrix.py --candidate-java --duration 180 --concurrency 100,1000,10000 --out "$RUNNER_TEMP/pooled-results"
+            python3 -B scripts/sustained-matrix.py --candidate-java --warmup 10 --duration 180 --concurrency 100,1000,10000 --out "$RUNNER_TEMP/pooled-results"
           else
-            python3 -B scripts/sustained-matrix.py --candidate-java --duration 8 --concurrency 8 --out "$RUNNER_TEMP/pooled-results"
+            python3 -B scripts/sustained-matrix.py --candidate-java --warmup 1 --duration 8 --concurrency 8 --out "$RUNNER_TEMP/pooled-results"
           fi
+      - name: Upload pooled performance and validation receipts
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: spin-java-pooled-results
+          path: ${{ runner.temp }}/pooled-results/*.json
+          if-no-files-found: ignore

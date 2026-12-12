@@ -18,7 +18,7 @@ uses an approximate 0.1ms-bucket histogram. No retries are hidden.
 
 ```bash
 python3 scripts/test-sustained-client.py
-python3 scripts/sustained-matrix.py --duration 180 --concurrency 100,1000,10000 \
+python3 scripts/sustained-matrix.py --warmup 10 --duration 180 --concurrency 100,1000,10000 \
   --pool-size 100 --capacity 10000 --out /tmp/spin-sustained-run
 ```
 
@@ -34,10 +34,14 @@ is recorded in the benchmark metadata.
 A GitHub runner may be CPU/memory/FD-limited at 10,000 open connections, and
 100% success is an *acceptance metric*, not an assumed result. Keep malformed
 responses, 503s, aborted connections, and timeouts visible. `--duration 180`
-means 180s of request production after connection ramp-up; tail requests can
-take additional time. One sustained run per configuration avoids conflating
-actor creation with transport admission. CPU and server allocations need
-separate instrumented runs.
+means 180s of request production after the configured warmup. Clients reuse
+their connections across that boundary. A response belongs to the window
+in which its request started, and tail requests can take additional time.
+Warmup responses are verified and reconciled with the guest's final counters.
+Latency uses only requests started during measurement. Throughput divides
+those successes by the measurement time plus the final drain. The hosted
+workflow publishes result, provenance, resource and validation JSON in its
+`spin-java-pooled-results` artifact.
 
 ## Client/server CPU attribution
 
@@ -65,7 +69,7 @@ The pinned compiler exposes `HttpHandler.created` and `HttpHandler.reused`, **no
 
 ### Current compiler candidate replay
 
-Use `--candidate-java` with `SPIN_JAVA_CHECKOUT` and `SPIN_JAVA_SHA` matching committed `JAVA_SPEC_TIP_REF`, after a clean compiler build. The default historical path still requires `SOURCE_REF`; neither path silently falls back. The pooled guest workflow runs a short shared/isolated smoke on PR changes and exposes an opt-in full 180-second matrix via workflow_dispatch. Each trial requires accepted = completed = verified responses + one stop exchange and created + reused = verified responses. Smoke does not establish sustained-load performance or native AOT parity.
+Use `--candidate-java` with `SPIN_JAVA_CHECKOUT` and `SPIN_JAVA_SHA` matching committed `JAVA_SPEC_TIP_REF`, after a clean compiler build. The default historical path requires `SOURCE_REF`. The pooled guest workflow runs a short shared/isolated smoke on PR changes and exposes an opt-in 180-second matrix with 10 seconds of warmup per trial. Each trial requires accepted = completed = all verified responses + one stop exchange and created + reused = all verified responses.
 
 ### Counter wire compatibility
 
