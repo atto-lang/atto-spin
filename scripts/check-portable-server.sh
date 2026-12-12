@@ -89,6 +89,9 @@ for required in tests/builder_contracts_20261101.atto tests/html_render.atto tes
   git ls-files --error-unmatch -- "$required" >/dev/null || die "missing required fixture: $required"
 done
 run "$adapter" --platform=server "$root/tests/builder_contracts_20261101.atto"
+bounded_output="$(run "$adapter" --platform=server "$root/tests/bounded_html_text.atto")"
+[[ $bounded_output == BOUNDED_HTML_TEXT_GUEST_PASS ]] || die 'bounded HTML text guest receipt missing'
+printf 'BOUNDED_HTML_TEXT_GUEST_PASS\n'
 alloc_output="$(run "$adapter" --platform=server "$root/tests/budget_growth_v2.atto")"
 [[ $alloc_output == ALLOC_BUDGET_V2_OK ]] || die 'allocation scalar guest receipt missing'
 printf 'ALLOC_BUDGET_SCALAR_GUEST_PASS\n'
