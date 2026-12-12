@@ -181,3 +181,9 @@ streaming renderer or arbitrary attribute sanitizer. See
 ## Strict HTTP framing candidate
 
 See [framing replay history](docs/HTTP_FRAMING_JAVA2629_CANDIDATE.md). The expanded wire oracle requires 25 raw-wire checks and an exact functional receipt. Historical compiler results in those notes are not current acceptance; the current candidate must execute on its committed Java pin.
+
+### Current AttoLang source migration (candidate)
+
+Ordinary read-only nonprimitive call arguments borrow by default: `builder.get(path, handler)` and `Html.h1(child)` do not require `borrow!`. Explicit exclusive loans (`borrow! mut`) and consuming `take!` handoffs remain distinct. This candidate retains explicit parameter loan contracts and the legacy `.ores` sources; it does not change historical compiler pins or certification.
+
+The rendering example (`examples/render.atto`) serves the same escaped page at `/page?name=Alice` (isolated actor) and `/page/shared?name=Alice` (shared-scheduled actor). Responses identify the route's actor mode via `X-Actor-Mode`. Both claim their own exchange and create a fresh HTML value. The shared scheduling class does not imply a shared mutable heap. This is a dual-mode example, **not** an implemented hot-reload mechanism: generation-safe replacement and draining in-flight turns require independent compiler/runtime evidence. The canonical `isolated actor` and `susp receive` spellings follow the current target specification; acceptance on the pinned compiler must be demonstrated by the existing guest replay rather than assumed.

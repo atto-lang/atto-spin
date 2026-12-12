@@ -12,7 +12,7 @@ end
 define module spin as
   // Framework-generated HTTP replies also own their exchange in a mailbox turn.
   define actor FrameworkResponse as
-    receive(ActorMail<String> mail): void {
+    susp receive(ActorMail<String> mail): void {
       val request = http.claim(mail.value);
       val String operation = request.operation_id;
       val int status = operation == "spin.404" ? 404 : operation == "spin.414" ? 414 : operation == "spin.204" ? 204 : operation == "spin.405" ? 405 : 500;
@@ -121,10 +121,10 @@ define module spin as
           return;
         fi
         let String allowed = "";
-        val int allow_count = self.router.allow_count(borrow! decision);
+        val int allow_count = self.router.allow_count(decision);
         for (let int i = 0; i < allow_count; i++) {
           if i > 0; then set allowed = allowed + ", "; fi
-          val String method = self.router.allow_method_at(borrow! decision, i).unwrap();
+          val String method = self.router.allow_method_at(decision, i).unwrap();
           set allowed = allowed + method;
         }
         exchange.set_header("Allow", allowed);
