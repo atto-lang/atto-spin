@@ -74,7 +74,7 @@ while IFS= read -r -d '' path; do
         fi
       fi
       ;;
-    examples/*|tests/*|verification/html_text.atto)
+    examples/*|tests/*|verification/html_text.atto|verification/http_text_actor.atto)
       printf 'CHECK: %s\n' "$path"
       if ! run "$adapter" --check --platform=server "$root/$path"; then
         failed=$((failed + 1))
