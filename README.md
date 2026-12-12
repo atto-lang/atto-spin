@@ -177,3 +177,7 @@ factories, and `spin.render_html` responds through the existing actor-owned
 legacy `.ores` remains for compatibility. This is buffered HTML, not a
 streaming renderer or arbitrary attribute sanitizer. See
 [typed HTML rendering](docs/HTML_RENDER.md).
+
+## Strict HTTP framing candidate
+
+See [framing replay history](docs/HTTP_FRAMING_JAVA2629_CANDIDATE.md). The expanded wire oracle requires 25 raw-wire checks and an exact functional receipt. Historical compiler results in those notes are not current acceptance; the current candidate must execute on its committed Java pin.

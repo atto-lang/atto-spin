@@ -77,3 +77,7 @@ pass** including handlers that omit self.end and shutdown with a live actor.
 The follow-up keyword-borrow migration was validated against current main plus
 the pinned compiler hardening commit. Core regressions include explicit singleton
 tuples, grouping, borrow suspension, cleanup retention, and async/actor diagnostics.
+
+## Expanded HTTP framing candidate
+
+The expanded wire matrix and oracle mutation checks are retained independently from historical compiler receipts. The exact-head spec-tip Java workflow must run the full integration suite; a host-only oracle pass is not a native server pass. Existing terminal middleware and concurrent-profile checks remain unchanged.
