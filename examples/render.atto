@@ -2,25 +2,43 @@ import module spin from "../src/spin";
 import module spin_html from "../src/render/html";
 import module http_routing from "../dependencies/http-routing/src/http_routing";
 
-// A Spin rendering actor is an ordinary non-reentrant actor using a typed
-// HTML value, NOT a new core language actor kind.
-define isoactor HomePage as
-  receive(ActorMail<String> mail): void {
+// Both handlers render a fresh page in their own actor turn. Only the
+// deployment/scheduling class differs; no HttpExchange or Html is shared.
+fnc render_page(String name) -> spin_html.Html {
+  val heading_text = spin_html.Html.text("Hello from AttoLang");
+  val heading = spin_html.Html.h1(heading_text);
+  val greeting_text = spin_html.Html.text(name);
+  val greeting = spin_html.Html.p(greeting_text);
+  val content_fragment = spin_html.Html.fragment(arr[heading, greeting]);
+  val content = spin_html.Html.main(content_fragment);
+  val title_text = spin_html.Html.text("Spin SSR");
+  val title = spin_html.Html.title(title_text);
+  val head = spin_html.Html.head(title);
+  val body = spin_html.Html.body(content);
+  val page_fragment = spin_html.Html.fragment(arr[head, body]);
+  val page_root = spin_html.Html.html(page_fragment);
+  return spin_html.Html.document(page_root);
+}
+
+// Default actor is shared-scheduled, not shared mutable memory.
+define actor SharedHomePage as
+  susp receive(ActorMail<String> mail): void {
     val request = http.claim(mail.value);
-    val heading_text = spin_html.Html.text("Hello from AttoLang");
-    val heading = spin_html.Html.h1(borrow! heading_text);
-    val greeting_text = spin_html.Html.text(request.query("name"));
-    val greeting = spin_html.Html.p(borrow! greeting_text);
-    val content_fragment = spin_html.Html.fragment(arr[heading, greeting]);
-    val content = spin_html.Html.main(borrow! content_fragment);
-    val title_text = spin_html.Html.text("Spin SSR");
-    val title = spin_html.Html.title(borrow! title_text);
-    val head = spin_html.Html.head(borrow! title);
-    val body = spin_html.Html.body(borrow! content);
-    val page_fragment = spin_html.Html.fragment(arr[head, body]);
-    val page_root = spin_html.Html.html(borrow! page_fragment);
-    val page = spin_html.Html.document(borrow! page_root);
-    val Future<void> response = spin.render_html(borrow! mut request, 200, borrow! page);
+    request.set_header("X-Actor-Mode", "shared");
+    val page = render_page(request.query("name"));
+    val Future<void> response = spin.render_html(borrow! mut request, 200, page);
+    await response;
+    self.end();
+    return;
+  }
+end
+
+define isolated actor HomePage as
+  susp receive(ActorMail<String> mail): void {
+    val request = http.claim(mail.value);
+    request.set_header("X-Actor-Mode", "isolated");
+    val page = render_page(request.query("name"));
+    val Future<void> response = spin.render_html(borrow! mut request, 200, page);
     await response;
     self.end();
     return;
@@ -28,9 +46,11 @@ define isoactor HomePage as
 end
 
 pub susp fnc main(): void {
-  val builder = spin.builder();
+  let mut builder = spin.builder();
   val home = http_routing.path("/page", arr[http_routing.literal("page")]);
-  builder.get(borrow! home, http.handler("HomePage")).unwrap();
+  val shared = http_routing.path("/page/shared", arr[http_routing.literal("page"), http_routing.literal("shared")]);
+  builder.get(home, http.handler("HomePage")).unwrap();
+  builder.get(shared, http.handler("SharedHomePage")).unwrap();
   val app = builder.build().unwrap();
   val server = http.listen("127.0.0.1", 8080, 128, 1048576, 30000);
   loop {

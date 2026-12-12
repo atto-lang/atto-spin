@@ -2,8 +2,9 @@ import module spin from "../src/spin.atto";
 import module http_routing from "../dependencies/http-routing/src/http_routing.atto";
 
 define actor SharedHello as
-  receive(ActorMail<String> mail): void {
+  susp receive(ActorMail<String> mail): void {
     val request = http.claim(mail.value);
+    request.set_header("X-Actor-Mode", "shared");
     val Future<void> response = spin.text(borrow! mut request, 200, "hello from shared actor");
     await response;
     self.end();
@@ -11,8 +12,8 @@ define actor SharedHello as
   }
 end
 
-define isoactor IsolatedEcho as
-  receive(ActorMail<String> mail): void {
+define isolated actor IsolatedEcho as
+  susp receive(ActorMail<String> mail): void {
     val request = http.claim(mail.value);
     val body = await request.body_text();
     request.set_header("X-Actor-Mode", "isolated");
@@ -27,8 +28,8 @@ pub susp fnc main(): void {
   val builder = spin.builder();
   val hello = http_routing.path("/hello", arr[http_routing.literal("hello")]);
   val echo = http_routing.path("/echo", arr[http_routing.literal("echo")]);
-  builder.get(borrow! hello, http.handler("SharedHello")).unwrap();
-  builder.post(borrow! echo, http.handler("IsolatedEcho")).unwrap();
+  builder.get(hello, http.handler("SharedHello")).unwrap();
+  builder.post(echo, http.handler("IsolatedEcho")).unwrap();
   val app = builder.build().unwrap();
   val server = http.listen("127.0.0.1", 8080, 128, 1048576, 30000);
   stdio.println(server.port);
