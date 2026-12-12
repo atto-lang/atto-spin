@@ -53,7 +53,7 @@ jobs:
           compiler="$RUNNER_TEMP/atto-source.java"
           git init "$compiler"
           git -C "$compiler" remote add origin https://github.com/atto-lang/atto-source.java.git
-          pin="e9eff333ca2aa2e82790e5ac193dd3c27574e16d"
+          pin="$(git show HEAD:JAVA_SPEC_TIP_REF)"
           git -C "$compiler" fetch --depth=1 origin "$pin"
           git -C "$compiler" checkout --detach FETCH_HEAD
           test "$(git -C "$compiler" rev-parse HEAD)" = "$pin"
@@ -73,7 +73,7 @@ jobs:
         run: |
           set -euo pipefail
           compiler="$RUNNER_TEMP/atto-source.java"
-          (cd "$compiler"; mvn -B -ntp -Dtest=SpinScalarPolicyGuestTest,AllocStringLinkedGuestTest,AuditCallReceiverLoanTest -DfailIfNoTests=true clean test dependency:build-classpath -Dmdep.outputFile=target/classpath.txt)
+          (cd "$compiler"; mvn -B -ntp -Dtest=SpinScalarPolicyGuestTest,AllocStringLinkedGuestTest,AuditCallReceiverLoanTest,TrapResultSemanticsTest,NativeHttpTest -DfailIfNoTests=true clean test dependency:build-classpath -Dmdep.outputFile=target/classpath.txt)
           python3 - "$compiler" <<'PY'
           import sys, xml.etree.ElementTree as ET
           from pathlib import Path
@@ -84,9 +84,16 @@ jobs:
               report=ET.parse(Path(sys.argv[1]) / ('target/surefire-reports/TEST-dev.oreslang.'+name+'.xml')).getroot()
               assert all(report.attrib[k]=='0' for k in ('errors','failures','skipped'))
               assert int(report.attrib['tests']) >= minimum
+          for name, methods in [
+              ('TrapResultSemanticsTest', {'suspendedIfConditionFailureRunsCatchAndFinallyOnce'}),
+              ('runtime.NativeHttpTest', {'dispatchLanesOverlapWithOneExclusiveAcceptOwner','guestDispatchSharesAReadonlyConfigurationSnapshot','guestServeRejectsUncheckedDispatcherMethods','acceptTimingSeparatesWaitingConsumerFromQueuedRequest'})
+          ]:
+              suite=ET.parse(Path(sys.argv[1]) / ('target/surefire-reports/TEST-dev.oreslang.'+name+'.xml')).getroot()
+              assert all(suite.attrib[k]=='0' for k in ('errors','failures','skipped'))
+              assert methods <= {x.attrib['name'] for x in suite.findall('testcase')}
           print('SPIN_SCALAR_REGISTERED_JVM_GUEST_PASS')
           PY
-          export SPIN_JAVA_CHECKOUT="$compiler" SPIN_JAVA_SHA="e9eff333ca2aa2e82790e5ac193dd3c27574e16d"
+          export SPIN_JAVA_CHECKOUT="$compiler" SPIN_JAVA_SHA="$(git show HEAD:JAVA_SPEC_TIP_REF)"
           # First execute the bounded renderer independently of HTTP telemetry.
           bounded="$("$PWD/scripts/adapters/java-candidate.sh" --platform=server "$PWD/tests/bounded_html_text.atto")"
           test "$bounded" = BOUNDED_HTML_TEXT_GUEST_PASS
