@@ -18,8 +18,11 @@ public final class SpinAtomicRelease {
     private static void check(boolean ok, String why) {
         if (!ok) throw new AssertionError(why);
     }
-    private static void blocked(Runnable r, String why) {
-        try { r.run(); } catch (IllegalStateException expected) { return; }
+    private static void blocked(Runnable r, String reason, String why) {
+        try { r.run(); } catch (IllegalStateException expected) {
+            check(reason.equals(expected.getMessage()), why + ": wrong denial: " + expected.getMessage());
+            return;
+        }
         throw new AssertionError(why);
     }
     private static final class Release {
@@ -142,6 +145,16 @@ public final class SpinAtomicRelease {
             owner.drop(release);
         }
     }
+    private static void retireEventually(Registry registry, long id) throws InterruptedException {
+        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (true) {
+            try { registry.retire(id); return; }
+            catch (IllegalStateException busy) {
+                check(System.nanoTime() < until, "release did not drain: " + id);
+                Thread.sleep(10);
+            }
+        }
+    }
     private static HttpRequest request(int port, String route) {
         return HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + route))
                 .timeout(Duration.ofSeconds(15)).GET().build();
@@ -201,28 +214,49 @@ public final class SpinAtomicRelease {
                 }
                 check(registry.liveCount() == 1, "failed release retained");
                 verify(client.send(request(port, "/"), HttpResponse.BodyHandlers.ofString()), one, 1);
-                blocked(() -> registry.deploy(one, v2, v1, 2), "mixed candidate published");
+                blocked(() -> registry.deploy(one, v2, v1, 2), "release version mismatch", "mixed candidate published");
                 long two = registry.deploy(one, v2, v2, 2);
-                blocked(() -> registry.retire(one), "premature old release retirement");
-                blocked(() -> registry.deploy(one, v1, v1, 1), "stale deployment accepted");
+                blocked(() -> registry.retire(one), "release not idle or still serving", "premature old release retirement");
+                blocked(() -> registry.deploy(one, v1, v1, 1), "stale release", "stale deployment accepted");
                 for (int i = 0; i < 16; i++)
                     verify(client.send(request(port, "/"), HttpResponse.BodyHandlers.ofString()), two, 2);
-                proceed.countDown();
-                verify(old.get(15, TimeUnit.SECONDS), one, 1);
-                long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-                while (true) {
-                    try { registry.retire(one); break; }
-                    catch (IllegalStateException busy) {
-                        check(System.nanoTime() < until, "old release did not drain");
-                        Thread.sleep(10);
-                    }
-                }
+                // Roll back while the original request is still pinned. The old
+                // release and fresh rollback have identical content but distinct IDs.
                 long three = registry.deploy(two, v1, v1, 1);
                 check(three > two && two > one, "rollback reused identity");
-                registry.retire(two);
+                check(registry.liveCount() == 3, "missing retained releases");
+                blocked(() -> registry.retire(one), "release not idle or still serving", "rollback retired pinned original");
+                blocked(() -> registry.deploy(three, v2, v2, 2), "release capacity exhausted", "retention cap bypassed");
+                check(registry.liveCount() == 3, "failed capacity check changed release count");
                 verify(client.send(request(port, "/"), HttpResponse.BodyHandlers.ofString()), three, 1);
+                proceed.countDown();
+                verify(old.get(15, TimeUnit.SECONDS), one, 1);
+                retireEventually(registry, one);
+                retireEventually(registry, two);
                 check(registry.liveCount() == 1, "retirement leak");
-                System.out.println("SPIN_ATOMIC_RELEASE_GUEST_PASS units=2 new_requests=16 rollback=1");
+                // Repeated publication with independent guest HTTP requests.
+                // Keep each prior release pinned explicitly across publication.
+                long current = three;
+                for (int round = 0; round < 4; round++) {
+                    int previousVersion = round % 2 == 0 ? 1 : 2;
+                    int version = 3 - previousVersion;
+                    String nextSource = version == 1 ? v1 : v2;
+                    long previous = current;
+                    try (var prior = registry.pin()) {
+                        current = registry.deploy(previous, nextSource, nextSource, version);
+                        check(current > previous, "nonmonotonic generation");
+                        blocked(() -> registry.retire(previous), "release not idle or still serving", "retired retained lease");
+                        check(prior.invoke().equals(previousVersion + ":" + previousVersion),
+                                "old lease switched generation");
+                        var a = client.sendAsync(request(port, "/"), HttpResponse.BodyHandlers.ofString());
+                        var b = client.sendAsync(request(port, "/"), HttpResponse.BodyHandlers.ofString());
+                        verify(a.get(15, TimeUnit.SECONDS), current, version);
+                        verify(b.get(15, TimeUnit.SECONDS), current, version);
+                    }
+                    retireEventually(registry, previous);
+                    check(registry.liveCount() == 1, "repeated retirement leak");
+                }
+                System.out.println("SPIN_ATOMIC_RELEASE_GUEST_PASS units=2 new_requests=16 rollback=1 repeated_cycles=4 capacity_reject=1");
             } finally {
                 proceed.countDown();
                 server.stop(0);
