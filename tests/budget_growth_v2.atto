@@ -1,0 +1,41 @@
+// Candidate pure signed-i64 alloc policy; no allocation or host capabilities.
+// -1 means invalid state or insufficient capacity/budget.
+// Not yet qualified by any real Atto compiler.
+pub fnc budget_growth_v2(int len, int cap, int extra, int lim, int budget): int {
+  if len < 0 do return -1; fi
+  if cap < len do return -1; fi
+  if extra < 0 do return -1; fi
+  if lim < cap do return -1; fi
+  if budget < cap do return -1; fi
+  if extra > lim - len do return -1; fi
+  let need: int = len + extra;
+  if need <= cap do return cap; fi
+  let available: int = budget - cap;
+  if need > available do return -1; fi
+  let preferred: int = lim;
+  if cap <= lim - cap do set preferred = cap + cap; fi
+  if preferred < need do set preferred = need; fi
+  if preferred > available do return available; fi
+  return preferred;
+}
+
+pub fnc main(): int {
+  if budget_growth_v2(0, 0, 0, 0, 0) != 0 do return 1; fi
+  if budget_growth_v2(0, 0, 1, 8, 8) != 1 do return 2; fi
+  if budget_growth_v2(3, 8, 5, 16, 8) != 8 do return 3; fi
+  if budget_growth_v2(8, 8, 1, 32, 24) != 16 do return 4; fi
+  if budget_growth_v2(8, 8, 1, 32, 17) != 9 do return 5; fi
+  if budget_growth_v2(8, 8, 1, 32, 20) != 12 do return 6; fi
+  if budget_growth_v2(8, 8, 1, 32, 16) != -1 do return 7; fi
+  if budget_growth_v2(8, 8, 1, 8, 32) != -1 do return 8; fi
+  if budget_growth_v2(8, 8, 1, 10, 30) != 10 do return 9; fi
+  if budget_growth_v2(-1, 8, 1, 32, 32) != -1 do return 10; fi
+  if budget_growth_v2(9, 8, 1, 32, 32) != -1 do return 11; fi
+  if budget_growth_v2(8, 8, -1, 32, 32) != -1 do return 12; fi
+  if budget_growth_v2(8, 8, 0, 7, 32) != -1 do return 13; fi
+  if budget_growth_v2(8, 8, 0, 32, 7) != -1 do return 14; fi
+  if budget_growth_v2(9223372036854775807, 9223372036854775807, 1, 9223372036854775807, 9223372036854775807) != -1 do return 15; fi
+  if budget_growth_v2(9223372036854775806, 9223372036854775806, 1, 9223372036854775807, 9223372036854775807) != -1 do return 16; fi
+  stdio.println("ALLOC_BUDGET_V2_OK");
+  return 0;
+}

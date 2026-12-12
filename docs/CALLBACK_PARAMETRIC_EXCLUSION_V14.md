@@ -1,0 +1,5 @@
+# V14 parametric callback exclusion
+
+The reference now supports compile-time slot and owner dimensions and tests eight simultaneous contenders over four owners, retaining the winning reservation until completion.
+
+The SMT proof uses arbitrary positive dimensions N and M and an arbitrary pair of slot indices. It instantiates the assumed global pre-state pairwise invariant and owner-free guard at those indices and the selected slot, proving preservation under one atomic transition without enumerating dimensions. The owner-table implementation, actual synchronization, certificate validity and token authenticity remain separate refinement obligations. The five SAT queries are reachability controls for the local abstraction, not proof of runtime reachability. Results pending independent execution.

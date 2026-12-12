@@ -1,0 +1,49 @@
+name: Spin allocation and callback formal references
+on:
+  pull_request:
+    paths:
+      - 'verification/**'
+      - 'tests/fixtures/**'
+      - 'tests/budget_growth_v2.atto'
+      - '.github/workflows/alloc-formal-reference.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Exact source
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: bash scripts/verify_ci_checkout_head.sh
+      - name: Install solver
+        run: sudo apt-get update && sudo apt-get install -y z3
+      - name: SMT positive and negative oracles
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in verification/allocation-rollback-v8.smt2 verification/budget-growth-branch-refinement-v2.smt2 verification/budget-growth-monotonic-v6.smt2 verification/budget-growth-v2.smt2 verification/buffer-ledger-v3.smt2 verification/callback-owner-exclusion-v13.smt2 verification/callback-parametric-exclusion-v14.smt2 verification/escape-reserve-v7.smt2 verification/guard-partition-v9.smt2 verification/html-escape-bounds-v4.smt2 verification/short-circuit-fault-order-v15.smt2 verification/stored-callback-seal-v10.smt2 verification/stored-callback-ticket-v11.smt2 verification/text-width-v5.smt2; do
+            echo "$f"
+            z3 -T:60 "$f" | diff -u "${f%.smt2}.expected" -
+          done
+      - name: Execute bounded JS models
+        run: |
+          set -euo pipefail
+          node verification/budget-growth-branch-model-v2.mjs
+          node verification/text-width-model-v5.mjs
+      - name: Execute C++ reference models with sanitizers
+        run: |
+          set -euo pipefail
+          out="$(mktemp -d)"
+          trap 'rm -rf "$out"' EXIT
+          for f in verification/bounded-byte-builder-v3.cpp verification/bounded-html-escape-v4.cpp verification/stored-callback-reference-v12.cpp; do
+            g++ -std=c++20 -O1 -g -pthread -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -no-pie "$f" -o "$out/model"
+            "$out/model"
+          done
+          echo SPIN_ALLOC_FORMAL_REFERENCE_PASS

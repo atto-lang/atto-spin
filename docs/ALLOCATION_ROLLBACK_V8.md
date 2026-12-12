@@ -1,0 +1,5 @@
+# Allocation transaction accounting v8
+
+The abstract single-transaction model covers planned, allocated, copied, committed and retired accounting. With the assumed admission inequality and precommit failure cleanup, it checks seven counterexample queries and three satisfiable reachability controls. Local libz3 execution returned seven UNSAT and three SAT in order. Exact SMT blob: da567e7ee6a6d99d1463adec2d8b06ae77669e3f.
+
+This is a mathematical state abstraction, not implementation refinement. In particular, rollback cleanup, atomic publication, absence of concurrent mutation, and precommit failure ordering are modeled assumptions, not independently proved properties of any runtime. Before claiming runtime failure atomicity, bind real allocation identities, byte contents, cancellation/exception paths, and concurrent lease retirement to this model; inject failures at each boundary and execute compiled guest tests. The generation indicator denotes one abstract commit, not a proof of global generation uniqueness.

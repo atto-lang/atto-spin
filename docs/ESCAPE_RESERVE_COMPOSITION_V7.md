@@ -1,0 +1,5 @@
+# Composed HTML sizing and reserve V7
+
+Local Z3 4.13.3.0 C-library execution of exact Git blob d3a92609353e0e58ac14e556a031d255d7a46747: 7 UNSAT, 3 SAT. Replay with `set -o pipefail; z3 verification/escape-reserve-v7.smt2 | diff - verification/escape-reserve-v7.expected`.
+
+Composes the V5 octet width and V2 capacity model for exactly two octets, given valid initial signed-i64 length, capacity, logical limit, total budget and unrelated live payload charges. Verifies exact accumulation, sufficient reserved output, simultaneous old/new/other charges, reuse, admission completeness and post-retirement budget. Negative witnesses demonstrate why other live charges, expansion width and accumulated length cannot be omitted. This proves mathematical integer arithmetic under stated assumptions, not UTF-8 validity, actual writes, physical allocation, allocator overhead, concurrency or atomic cancellation. Successful growth assumes commit then retirement. Real library imports, compiler-generated guest execution and integration with the renderer remain unqualified. Existing backend support states and source pins unchanged.
