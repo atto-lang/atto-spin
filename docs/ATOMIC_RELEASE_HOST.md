@@ -1,0 +1,7 @@
+# Atomic two-unit release candidate (trusted Java host harness)
+
+The existing real guest hot deploy harness qualifies one serving code unit. This adds a separate host supervisor with one HotReloadManager per release. Stage and initialize both units, invoke a scalar ABI smoke, then publish one release pointer under a monitor. Admission atomically captures the release and both physical operation pins. Hold them through HTTP response close. Old releases cannot be selected again and can retire only at zero leases. Failed startup or version mismatch closes only the candidate. Rollback creates a new release identity. A separate operator lock serializes deployment and retirement without holding the admission monitor through guest initialization. At most three retained releases, including current; staging occurs only with room for one more.
+
+The actual loopback HTTP test checks a held old request across cutover, failure of the second unit, incompatible version rejection, stale deployment rejection, 16 post-cutover requests, old release retirement and rollback. No new public control endpoint. Exact compiler pin unchanged.
+
+This is a trusted embedding prototype, not actual Spin NativeHttp route or actor dispatch integration, not state migration, not background task/continuation/callback reclamation, not a general ABI checker, and not an allocator budget guarantee. Guest source is trusted and import-free. Tests must execute in the existing hot-deploy workflow before merge. No backend parity claim.
