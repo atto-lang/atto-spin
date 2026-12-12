@@ -37,11 +37,20 @@ class BenchContracts(unittest.TestCase):
 
     def test_accept_exact_success_and_reuse(self):
         result = dict(attempts=100, successes=100, status={"200": 100},
-                      errors={}, reused_connections=95)
+                      errors={}, reused_connections=95, latency_samples=100,
+                      latency_quantile_method="nearest_rank", p50_ms=1, p95_ms=2,
+                      p99_ms=3, p999_ms=4)
         runtime = dict(created_shared=2, reused_shared=98, created_isolated=0, reused_isolated=0, accepted=101,
                        completed=101, rejected=0, active_after_shutdown=0)
         self.assertEqual(bench.violations(result, runtime, 100, "shared"), [])
         self.assertTrue(bench.violations({**result, "successes": 99}, runtime, 100, "shared"))
+        for invalid in ({"latency_samples": 99}, {"latency_samples": True},
+                        {"p999_ms": None}, {"p999_ms": float("nan")},
+                        {"p999_ms": float("inf")}, {"p999_ms": 2},
+                        {"p50_ms": -1}, {"latency_quantile_method": "unknown"}):
+            self.assertTrue(bench.violations({**result, **invalid}, runtime, 100, "shared"), invalid)
+        missing = {k: v for k, v in result.items() if k != "p999_ms"}
+        self.assertTrue(bench.violations(missing, runtime, 100, "shared"))
         self.assertTrue(bench.violations({**result, "status": {"503": 100}}, runtime, 100, "shared"))
         self.assertTrue(bench.violations({**result, "reused_connections": 0}, runtime, 100, "shared"))
         for issue in ("reused_shared", "rejected", "active_after_shutdown"):
