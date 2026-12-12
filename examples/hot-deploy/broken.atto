@@ -1,0 +1,9 @@
+// Deliberately fails inside guest initialization, not a parse error.
+fnc selector(): int { return 4; }
+pub fnc main(): void {
+  const pair = tuple(1, 2);
+  const int index = selector();
+  const int value = pair[index];
+  return;
+}
+pub fnc render_version(): int { return 3; }
