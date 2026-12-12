@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'verification/spin-generation-lifecycle-v1.mjs'
+      - 'verification/spin-exchange-generation-v2.mjs'
       - '.github/workflows/generation-lifecycle-model.yml'
   workflow_dispatch:
 permissions:
@@ -21,4 +22,6 @@ jobs:
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: bash scripts/verify_ci_checkout_head.sh
       - name: Exhaustive bounded lifecycle and mutation controls (host only)
-        run: node verification/spin-generation-lifecycle-v1.mjs
+        run: |
+          node verification/spin-generation-lifecycle-v1.mjs
+          node verification/spin-exchange-generation-v2.mjs
