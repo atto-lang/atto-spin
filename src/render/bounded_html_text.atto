@@ -1,0 +1,74 @@
+// Candidate actor-local staged HTML text output. Logical octet slots only.
+import module alloc_string from "atto.alloc/string";
+import module html_text_width_v1 from "atto.std/html_text_width_v1";
+
+define module bounded_html_text as
+  fnc emit_octet(borrow! mut Array<int> out, int octet): void {
+    if octet == 0; then
+      out.add(239); out.add(191); out.add(189);
+    elif octet == 38; then
+      out.add(38); out.add(97); out.add(109); out.add(112); out.add(59);
+    elif octet == 60; then
+      out.add(38); out.add(108); out.add(116); out.add(59);
+    elif octet == 62; then
+      out.add(38); out.add(103); out.add(116); out.add(59);
+    elif octet == 34; then
+      out.add(38); out.add(113); out.add(117); out.add(111); out.add(116); out.add(59);
+    elif octet == 39; then
+      out.add(38); out.add(35); out.add(51); out.add(57); out.add(59);
+    else
+      out.add(octet);
+    fi
+    return;
+  }
+
+  pub define class TextBuffer as
+    let mut Array<int> bytes = new Array<int>();
+    val int output_limit;
+    val int transient_budget;
+
+    pub constructor(int output_limit, int transient_budget) {
+      self.output_limit = output_limit;
+      self.transient_budget = transient_budget;
+    }
+
+    pub size() -> int { return self.bytes.size; }
+    pub byte_copy(int index) -> int {
+      if index < 0 || index >= self.bytes.size; then return -1; fi
+      return self.bytes.get_copy(index).unwrap_or(-1);
+    }
+
+    // No suspension or exported mutable views. False leaves receiver intact.
+    // Allocation failure propagates; cleanup is a backend obligation.
+    pub append_text(mut self, borrow! Array<int> input) -> bool {
+      val int old = self.bytes.size;
+      val int limit = self.output_limit;
+      val int budget = self.transient_budget;
+      if old < 0 || limit < old || budget < old; then return false; fi
+      if input.size == 0; then return true; fi
+      if old > budget - old; then return false; fi
+      let int remaining = limit - old;
+      val int transient_remaining = budget - old - old;
+      if transient_remaining < remaining; then set remaining = transient_remaining; fi
+      if input.size > remaining; then return false; fi
+      if !alloc_string.valid_utf8(borrow! input); then return false; fi
+      let int need = 0;
+      for (let int i = 0; i < input.size; i++) {
+        val int octet = input.get_copy(i).unwrap_or(-1);
+        val int width = html_text_width_v1.octet_width(octet);
+        if width < 1 || width > remaining - need; then return false; fi
+        set need = need + width;
+      }
+      let mut Array<int> staged = new Array<int>();
+      for (let int i = 0; i < old; i++) {
+        staged.add(self.bytes.get_copy(i).unwrap());
+      }
+      for (let int i = 0; i < input.size; i++) {
+        emit_octet(borrow! mut staged, input.get_copy(i).unwrap());
+      }
+      if staged.size != old + need; then return false; fi
+      self.bytes = take! staged;
+      return true;
+    }
+  end
+end

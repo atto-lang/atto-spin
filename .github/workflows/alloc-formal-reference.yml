@@ -5,6 +5,7 @@ on:
       - 'verification/**'
       - 'tests/fixtures/**'
       - 'tests/budget_growth_v2.atto'
+      - 'tests/bounded_html_text.atto'
       - '.github/workflows/alloc-formal-reference.yml'
   workflow_dispatch:
 permissions:
@@ -28,7 +29,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for f in verification/allocation-rollback-v8.smt2 verification/budget-growth-branch-refinement-v2.smt2 verification/budget-growth-monotonic-v6.smt2 verification/budget-growth-v2.smt2 verification/buffer-ledger-v3.smt2 verification/callback-owner-exclusion-v13.smt2 verification/callback-parametric-exclusion-v14.smt2 verification/escape-reserve-v7.smt2 verification/guard-partition-v9.smt2 verification/html-escape-bounds-v4.smt2 verification/short-circuit-fault-order-v15.smt2 verification/stored-callback-seal-v10.smt2 verification/stored-callback-ticket-v11.smt2 verification/text-width-v5.smt2; do
+          for f in verification/allocation-rollback-v8.smt2 verification/budget-growth-branch-refinement-v2.smt2 verification/budget-growth-monotonic-v6.smt2 verification/budget-growth-v2.smt2 verification/buffer-ledger-v3.smt2 verification/callback-owner-exclusion-v13.smt2 verification/callback-parametric-exclusion-v14.smt2 verification/escape-reserve-v7.smt2 verification/guard-partition-v9.smt2 verification/html-escape-bounds-v4.smt2 verification/short-circuit-fault-order-v15.smt2 verification/stored-callback-seal-v10.smt2 verification/stored-callback-ticket-v11.smt2 verification/text-width-v5.smt2 verification/bounded-text-append-v16.smt2; do
             echo "$f"
             z3 -T:60 "$f" | diff -u "${f%.smt2}.expected" -
           done
