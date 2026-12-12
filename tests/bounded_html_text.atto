@@ -43,6 +43,38 @@ pub fnc main(): int {
   if no_fit.append_text(quote) || no_fit.size() != 0; then return 19; fi
   let mut bad_config = new bounded_html_text.TextBuffer(-1, 0);
   if bad_config.append_text(empty); then return 20; fi
+  // The first two widths fit, but the third would exceed the output limit.
+  // Rejection must preserve every byte, not just the previous length.
+  let mut output_bound = new bounded_html_text.TextBuffer(13, 100);
+  val Array<int> late_overflow = arr[65, 65, 34];
+  if !output_bound.append_text(amp); then return 21; fi
+  if output_bound.append_text(late_overflow); then return 22; fi
+  val Array<int> amp_escaped = arr[65, 38, 97, 109, 112, 59];
+  if output_bound.size() != amp_escaped.size; then return 23; fi
+  for (let int i = 0; i < amp_escaped.size; i++) {
+    if output_bound.byte_copy(i) != amp_escaped.get_copy(i).unwrap(); then return 24; fi
+  }
+  // The identical rejection must hold for a transient-only budget limit.
+  let mut transient_bound = new bounded_html_text.TextBuffer(100, 19);
+  if !transient_bound.append_text(amp); then return 25; fi
+  if transient_bound.append_text(late_overflow); then return 26; fi
+  if transient_bound.size() != amp_escaped.size; then return 27; fi
+  for (let int i = 0; i < amp_escaped.size; i++) {
+    if transient_bound.byte_copy(i) != amp_escaped.get_copy(i).unwrap(); then return 28; fi
+  }
+  // Exact boundary: one plain byte plus the six-octet quote fits seven slots.
+  val Array<int> exact = arr[65, 34];
+  if !output_bound.append_text(exact) || !transient_bound.append_text(exact); then return 29; fi
+  val Array<int> full = arr[65, 38, 97, 109, 112, 59, 65, 38, 113, 117, 111, 116, 59];
+  if output_bound.size() != full.size || transient_bound.size() != full.size; then return 30; fi
+  for (let int i = 0; i < full.size; i++) {
+    if output_bound.byte_copy(i) != full.get_copy(i).unwrap() || transient_bound.byte_copy(i) != full.get_copy(i).unwrap(); then return 31; fi
+  }
+  // Remaining escaped character not covered by the earlier positive cases.
+  let mut greater = new bounded_html_text.TextBuffer(4, 4);
+  val Array<int> gt = arr[62];
+  if !greater.append_text(gt) || greater.size() != 4; then return 32; fi
+  if greater.byte_copy(0) != 38 || greater.byte_copy(1) != 103 || greater.byte_copy(2) != 116 || greater.byte_copy(3) != 59; then return 33; fi
   stdio.println("BOUNDED_HTML_TEXT_GUEST_PASS");
   return 0;
 }
