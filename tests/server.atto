@@ -11,21 +11,21 @@ define actor SharedReply as
     request.set_header("X-Actor-Mode", "shared");
     request.set_header("X-Request-Id", request.request_id);
     if self.count != 1; then request.abort(); self.end(); return; fi
-    val Future<void> response = spin.text(borrow! mut request, 200, "shared");
+    val Future<void> response = spin.text(mut request, 200, "shared");
     await response;
     self.end();
     return;
   }
 end
 
-define isolated actor PrivateReply as
+define isoactor PrivateReply as
   susp receive(ActorMail<String> mail): void {
     val request = http.claim(mail.value);
     request.set_header("Server-Timing", request.server_timing);
     request.set_header("X-Actor-Mode", "isolated");
     if request.operation_id == "echo"; then
       val body = await request.body_text();
-      val Future<void> response = spin.text(borrow! mut request, 200, body);
+      val Future<void> response = spin.text(mut request, 200, body);
       await response;
     elif request.operation_id == "binary"; then
       await request.start(200, "application/octet-stream");
@@ -62,7 +62,7 @@ define isolated actor PrivateReply as
   }
 end
 
-define isolated actor BrokenStartup as
+define isoactor BrokenStartup as
   val int required;
   on_start(): void { return; }
   receive(ActorMail<String> mail): void { self.end(); return; }

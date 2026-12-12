@@ -5,19 +5,19 @@ define actor SharedHello as
   susp receive(ActorMail<String> mail): void {
     val request = http.claim(mail.value);
     request.set_header("X-Actor-Mode", "shared");
-    val Future<void> response = spin.text(borrow! mut request, 200, "hello from shared actor");
+    val Future<void> response = spin.text(mut request, 200, "hello from shared actor");
     await response;
     self.end();
     return;
   }
 end
 
-define isolated actor IsolatedEcho as
+define isoactor IsolatedEcho as
   susp receive(ActorMail<String> mail): void {
     val request = http.claim(mail.value);
     val body = await request.body_text();
     request.set_header("X-Actor-Mode", "isolated");
-    val Future<void> response = spin.text(borrow! mut request, 200, body);
+    val Future<void> response = spin.text(mut request, 200, body);
     await response;
     self.end();
     return;

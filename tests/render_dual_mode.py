@@ -6,14 +6,12 @@ import http.client
 import os
 from pathlib import Path
 import queue
-import socket
 import subprocess
 import tempfile
 import threading
 import urllib.parse
 
 ROOT = Path(__file__).resolve().parents[1]
-PORT = 8080
 
 
 def expect(ok, why):
@@ -22,13 +20,10 @@ def expect(ok, why):
 
 
 def run():
-    # Fail if an unrelated listener already occupies the demo's fixed port.
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", PORT))
     compiler = os.environ["ORESLANG_COMPILER"]
     with tempfile.TemporaryFile(mode="w+t") as errors:
         proc = subprocess.Popen(
-            [compiler, "--platform=server", "--allow-net=127.0.0.1:8080",
+            [compiler, "--platform=server", "--allow-net=127.0.0.1:0",
              str(ROOT / "examples/render.atto")],
             cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=errors)
         lines = queue.Queue()
@@ -40,13 +35,16 @@ def run():
         reader.start()
         try:
             expect(lines.get(timeout=30) == "SPIN_RENDER_READY", "guest readiness marker absent")
-            expect(lines.get(timeout=5) == str(PORT), "guest listener port differs")
+            announced_port = lines.get(timeout=5)
+            expect(announced_port is not None and announced_port.isdecimal(), "guest listener port absent")
+            port = int(announced_port)
+            expect(0 < port <= 65535, "guest listener port out of range")
             expect(proc.poll() is None, "guest exited after readiness")
             def request(case):
                 mode, name = case
                 route = "/page" if mode == "isolated" else "/page/shared"
                 query = urllib.parse.urlencode({"name": name})
-                connection = http.client.HTTPConnection("127.0.0.1", PORT, timeout=10)
+                connection = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
                 try:
                     connection.request("GET", route + "?" + query)
                     response = connection.getresponse()

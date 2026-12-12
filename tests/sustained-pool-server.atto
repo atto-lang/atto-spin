@@ -44,7 +44,7 @@ define actor ReusedShared as
     return;
   }
 end
-define isolated actor FreshIsolated as
+define isoactor FreshIsolated as
   // One suspension-capable member invocation and one cooperative scheduler
   // handoff per request, separate from the asynchronous HTTP response await.
   suspends checkpoint(): int {
@@ -65,7 +65,7 @@ define isolated actor FreshIsolated as
     return;
   }
 end
-define isolated actor ReusedIsolated as
+define isoactor ReusedIsolated as
   // One suspension-capable member invocation and one cooperative scheduler
   // handoff per request, separate from the asynchronous HTTP response await.
   suspends checkpoint(): int {

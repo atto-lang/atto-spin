@@ -44,7 +44,7 @@ linked_executed=0
 while IFS= read -r -d '' path; do
   [[ -f $path && ! -L $path ]] || die "missing or symlinked source: $path"
   case "$path" in
-    src/*)
+    src/*|examples/render_support/page.atto)
       printf 'MODULE (checked through imports): %s\n' "$path"
       modules=$((modules + 1))
       ;;

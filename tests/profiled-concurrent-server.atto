@@ -31,7 +31,7 @@ define actor SharedLoad as
   }
 end
 
-define isolated actor IsolatedLoad as
+define isoactor IsolatedLoad as
   let String identity = "";
   let bool reused = false;
   susp receive(ActorMail<String> mail): void {

@@ -1,11 +1,9 @@
 # Native AttoLang HTML rendering (initial Spin slice)
 
-**Status: experimental; requires exact pinned compiler.** This change adds a
-typed and safely escaped HTML value in `src/render/html.atto`, plus a
-`spin.render_html` response adapter. It deliberately does **not** add an
-actor kind to the core compiler. The canonical candidate uses `define actor` or `define isolated actor`
-with a single-use `http.claim` token. Canonical isolated-actor lowering
-remains a required compiler gate, not an assumed capability.
+Spin provides a typed, escaped HTML value in `src/render/html.atto` and a
+`spin.render_html` response adapter. On the pinned Java compiler, the
+example uses `define actor` and `define isoactor`. Each handler claims its
+exchange with a single-use `http.claim` token before rendering.
 
 ## Shape and ownership
 
@@ -37,13 +35,13 @@ val title = spin_html.Html.h1(spin_html.Html.text(request.query("name")));
 val page = spin_html.Html.document(
     spin_html.Html.html(spin_html.Html.body(title))
 );
-val Future<void> reply = spin.render_html(borrow! mut request, 200, page);
+val Future<void> reply = spin.render_html(mut request, 200, page);
 await reply;
 self.end();
 ```
 
 See `examples/render.atto` for both shared and isolated actor routes.
-The example listens on loopback port 8080 and emits a readiness marker.
+The example listens on an ephemeral loopback port and prints it after `SPIN_RENDER_READY`.
 The portable replay runs `tests/render_dual_mode.py` against that actual
 example, requiring exact escaped bodies, actor-mode and content-type headers,
 and independent request state across concurrent routes.
