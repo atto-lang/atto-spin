@@ -38,6 +38,7 @@ jobs:
           set -euo pipefail
           node verification/budget-growth-branch-model-v2.mjs
           node verification/text-width-model-v5.mjs
+          node verification/utf8-validation-partition-v1.mjs
       - name: Execute C++ reference models with sanitizers
         run: |
           set -euo pipefail
