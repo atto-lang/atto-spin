@@ -182,6 +182,10 @@ streaming renderer or arbitrary attribute sanitizer. See
 
 See [framing replay history](docs/HTTP_FRAMING_JAVA2629_CANDIDATE.md). The expanded wire oracle requires 25 raw-wire checks and an exact functional receipt. Historical compiler results in those notes are not current acceptance; the current candidate must execute on its committed Java pin.
 
+## Sustained pooled-actor benchmark (review candidate)
+
+[PR #9](https://github.com/ores-truffle-oreslang/oreslang-spin/pull/9) provides a separate, opt-in native Java guest benchmark and Linux process resource sampler. It uses the canonical tracked `tests/sustained-pool-server.atto` fixture, exact Git checkout/pin guards and 180-second configurable sustained HTTP requests. Run `python3 scripts/test-sustained-matrix.py` and `python3 scripts/sustained-matrix.py --duration 180 --concurrency 100,1000,10000 --out /tmp/spin-pooled-sustained` from an admitted clean checkout. Host-only harness tests are not guest benchmark results; record real CI runner, SHA/tree, resource limits and nonzero steps. See [benchmark contract](docs/SUSTAINED_POOLED_BENCHMARK.md).
+
 ### Current AttoLang source migration (candidate)
 
 Ordinary read-only nonprimitive call arguments borrow by default: `builder.get(path, handler)` and `Html.h1(child)` do not require `borrow!`. Explicit exclusive loans (`borrow! mut`) and consuming `take!` handoffs remain distinct. This candidate retains explicit parameter loan contracts and the legacy `.ores` sources; it does not change historical compiler pins or certification.

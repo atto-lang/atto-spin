@@ -1,0 +1,95 @@
+name: Spin pooled actor real guest benchmark
+on:
+  pull_request:
+    paths:
+      - 'JAVA_SPEC_TIP_REF'
+      - 'SPEC_TIP_REF'
+      - '.gitmodules'
+      - 'dependencies/**'
+      - 'src/**'
+      - 'examples/**'
+      - 'tests/**'
+      - 'scripts/**'
+      - '.github/workflows/pooled-guest-benchmark.yml'
+  workflow_dispatch:
+    inputs:
+      full_matrix:
+        description: Run six 180-second trials instead of a short smoke
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  java-pooled-benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          submodules: false
+      - name: Check exact Spin source and committed pins
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          bash scripts/verify_ci_checkout_head.sh
+          for pinfile in JAVA_SPEC_TIP_REF SPEC_TIP_REF; do
+            pin="$(git show "HEAD:$pinfile")"
+            [[ "$pin" =~ ^[0-9a-f]{40}$ ]]
+            test "$(cat "$pinfile")" = "$pin"
+          done
+          for script in scripts/replay-spec-tip-java.sh scripts/replay-router-candidate.sh scripts/check-portable-server.sh; do
+            bash -n "$script"
+          done
+      - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
+        with:
+          version: '25.3'
+          java-version: '25'
+          distribution: 'graalvm'
+          github-token: ${{ github.token }}
+      - name: Materialize exact public compiler and dependency sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          git submodule sync --recursive
+          git submodule update --init --recursive
+          compiler="$RUNNER_TEMP/atto-source.java"
+          git init "$compiler"
+          git -C "$compiler" remote add origin https://github.com/atto-lang/atto-source.java.git
+          pin="$(git show HEAD:JAVA_SPEC_TIP_REF)"
+          git -C "$compiler" fetch --depth=1 origin "$pin"
+          git -C "$compiler" checkout --detach FETCH_HEAD
+          test "$(git -C "$compiler" rev-parse HEAD)" = "$pin"
+          git -C "$compiler" submodule update --init --recursive
+          # Confirm that the spec pin actually resolves in the canonical public
+          # repository. Record its tree separately; this is not spec conformance.
+          spec_dir="$RUNNER_TEMP/atto-spec"
+          git init "$spec_dir"
+          git -C "$spec_dir" remote add origin https://github.com/atto-lang/atto-spec.git
+          spec_pin="$(git show HEAD:SPEC_TIP_REF)"
+          git -C "$spec_dir" fetch --depth=1 origin "$spec_pin"
+          git -C "$spec_dir" checkout --detach FETCH_HEAD
+          test "$(git -C "$spec_dir" rev-parse HEAD)" = "$spec_pin"
+          printf 'SPEC_VERIFIED_HEAD=%s\nSPEC_VERIFIED_TREE=%s\n' "$spec_pin" "$(git -C "$spec_dir" rev-parse HEAD^{tree})"
+      - name: Host benchmark and receipt tests
+        run: |
+          set -euo pipefail
+          python3 -B scripts/test-sustained-client.py
+          python3 -B scripts/test-sustained-matrix.py
+          python3 -B scripts/test-process-resources.py
+          python3 -B tests/test-sustained-fixture.py
+      - name: Build exact Java and run real pooled actors
+        env:
+          FULL_MATRIX: ${{ inputs.full_matrix || false }}
+        run: |
+          set -euo pipefail
+          compiler="$RUNNER_TEMP/atto-source.java"
+          bash scripts/replay-spec-tip-java.sh "$compiler"
+          export SPIN_JAVA_CHECKOUT="$compiler" SPIN_JAVA_SHA="$(git show HEAD:JAVA_SPEC_TIP_REF)"
+          if [[ "$FULL_MATRIX" == true ]]; then
+            python3 -B scripts/sustained-matrix.py --candidate-java --duration 180 --concurrency 100,1000,10000 --out "$RUNNER_TEMP/pooled-results"
+          else
+            python3 -B scripts/sustained-matrix.py --candidate-java --duration 8 --concurrency 8 --out "$RUNNER_TEMP/pooled-results"
+          fi
