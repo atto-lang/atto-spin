@@ -8,6 +8,13 @@ import unittest
 client=importlib.machinery.SourceFileLoader("spin_sustained",str(Path(__file__).with_name("sustained-client.py"))).load_module()
 
 class SustainedTests(unittest.IsolatedAsyncioTestCase):
+    def test_nearest_rank_tail(self):
+        values = list(range(1, 1001))
+        self.assertEqual(client.quantile(values, .99), 990)
+        self.assertEqual(client.quantile(values, .999), 999)
+        self.assertEqual(client.quantile([7], .999), 7)
+        self.assertIsNone(client.quantile([], .999))
+
     async def test_keep_alive_validates_many_responses_without_reconnecting(self):
         sockets=0
         calls=0
@@ -31,6 +38,9 @@ class SustainedTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result["errors"],{})
             self.assertEqual(result["successes"] + result["warmup"]["successes"],calls)
             self.assertEqual(result["attempts"],result["successes"])
+            self.assertEqual(result["latency_samples"], result["successes"])
+            self.assertEqual(result["latency_quantile_method"], "nearest_rank")
+            self.assertLessEqual(result["p99_ms"], result["p999_ms"])
             self.assertGreater(result["warmup"]["successes"],0)
             self.assertEqual(result["warmup"]["attempts"],result["warmup"]["successes"])
             self.assertEqual(result["connections"],0)
