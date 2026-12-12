@@ -44,7 +44,7 @@ define actor ReusedShared as
     return;
   }
 end
-define isoactor FreshIsolated as
+define isolated actor FreshIsolated as
   // One suspension-capable member invocation and one cooperative scheduler
   // handoff per request, separate from the asynchronous HTTP response await.
   suspends checkpoint(): int {
@@ -65,7 +65,7 @@ define isoactor FreshIsolated as
     return;
   }
 end
-define isoactor ReusedIsolated as
+define isolated actor ReusedIsolated as
   // One suspension-capable member invocation and one cooperative scheduler
   // handoff per request, separate from the asynchronous HTTP response await.
   suspends checkpoint(): int {
@@ -94,10 +94,10 @@ pub susp fnc main(): void {
   val pooledIsolated = http_routing.path("/pooled/isolated", arr[http_routing.literal("pooled"), http_routing.literal("isolated")]);
   // Handlers are transferred into the application's sole ownership.
   // The application exposes read-only counters by registration index afterward.
-  builder.get(borrow! freshShared, http.handler("FreshShared")).unwrap();
-  builder.get(borrow! pooledShared, http.handler("ReusedShared").pooled(/* BENCHMARK_POOL */ 100)).unwrap();
-  builder.get(borrow! freshIsolated, http.handler("FreshIsolated")).unwrap();
-  builder.get(borrow! pooledIsolated, http.handler("ReusedIsolated").pooled(/* BENCHMARK_POOL */ 100)).unwrap();
+  builder.get(freshShared, http.handler("FreshShared")).unwrap();
+  builder.get(pooledShared, http.handler("ReusedShared").pooled(/* BENCHMARK_POOL */ 100)).unwrap();
+  builder.get(freshIsolated, http.handler("FreshIsolated")).unwrap();
+  builder.get(pooledIsolated, http.handler("ReusedIsolated").pooled(/* BENCHMARK_POOL */ 100)).unwrap();
   val app = builder.build().unwrap();
   val server = http.listen("127.0.0.1", 0, /* BENCHMARK_ADMISSION */ 10000, 1024, 60000);
   stdio.println(server.port);
