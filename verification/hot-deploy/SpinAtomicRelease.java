@@ -18,8 +18,11 @@ public final class SpinAtomicRelease {
     private static void check(boolean ok, String why) {
         if (!ok) throw new AssertionError(why);
     }
-    private static void blocked(Runnable r, String why) {
-        try { r.run(); } catch (IllegalStateException expected) { return; }
+    private static void blocked(Runnable r, String reason, String why) {
+        try { r.run(); } catch (IllegalStateException expected) {
+            check(reason.equals(expected.getMessage()), why + ": wrong denial: " + expected.getMessage());
+            return;
+        }
         throw new AssertionError(why);
     }
     private static final class Release {
@@ -211,10 +214,10 @@ public final class SpinAtomicRelease {
                 }
                 check(registry.liveCount() == 1, "failed release retained");
                 verify(client.send(request(port, "/"), HttpResponse.BodyHandlers.ofString()), one, 1);
-                blocked(() -> registry.deploy(one, v2, v1, 2), "mixed candidate published");
+                blocked(() -> registry.deploy(one, v2, v1, 2), "release version mismatch", "mixed candidate published");
                 long two = registry.deploy(one, v2, v2, 2);
-                blocked(() -> registry.retire(one), "premature old release retirement");
-                blocked(() -> registry.deploy(one, v1, v1, 1), "stale deployment accepted");
+                blocked(() -> registry.retire(one), "release not idle or still serving", "premature old release retirement");
+                blocked(() -> registry.deploy(one, v1, v1, 1), "stale release", "stale deployment accepted");
                 for (int i = 0; i < 16; i++)
                     verify(client.send(request(port, "/"), HttpResponse.BodyHandlers.ofString()), two, 2);
                 // Roll back while the original request is still pinned. The old
@@ -222,8 +225,8 @@ public final class SpinAtomicRelease {
                 long three = registry.deploy(two, v1, v1, 1);
                 check(three > two && two > one, "rollback reused identity");
                 check(registry.liveCount() == 3, "missing retained releases");
-                blocked(() -> registry.retire(one), "rollback retired pinned original");
-                blocked(() -> registry.deploy(three, v2, v2, 2), "retention cap bypassed");
+                blocked(() -> registry.retire(one), "release not idle or still serving", "rollback retired pinned original");
+                blocked(() -> registry.deploy(three, v2, v2, 2), "release capacity exhausted", "retention cap bypassed");
                 check(registry.liveCount() == 3, "failed capacity check changed release count");
                 verify(client.send(request(port, "/"), HttpResponse.BodyHandlers.ofString()), three, 1);
                 proceed.countDown();
@@ -242,7 +245,7 @@ public final class SpinAtomicRelease {
                     try (var prior = registry.pin()) {
                         current = registry.deploy(previous, nextSource, nextSource, version);
                         check(current > previous, "nonmonotonic generation");
-                        blocked(() -> registry.retire(previous), "retired retained lease");
+                        blocked(() -> registry.retire(previous), "release not idle or still serving", "retired retained lease");
                         check(prior.invoke().equals(previousVersion + ":" + previousVersion),
                                 "old lease switched generation");
                         var a = client.sendAsync(request(port, "/"), HttpResponse.BodyHandlers.ofString());
