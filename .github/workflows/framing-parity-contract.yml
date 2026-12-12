@@ -8,6 +8,8 @@ on:
       - 'tests/transport_security.py'
       - 'tests/test_transport_security.py'
       - 'tests/integration.py'
+      - 'tests/test_integration_receipt.py'
+      - 'scripts/test_host_oracle_mutations.py'
       - 'scripts/verify_ci_checkout_head.sh'
       - 'tests/test_ci_checkout_head_20261106.py'
       - '.github/workflows/framing-parity-contract.yml'
@@ -38,5 +40,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -B -m unittest discover -s tests -p 'test_transport_security.py' -v
+          python3 -B -m unittest discover -s tests -p 'test_integration_receipt.py' -v
+          python3 -B scripts/test_host_oracle_mutations.py
           python3 -B scripts/test-backend-checker.py
           echo SPIN_HOST_CONTRACT_ONLY_PASS
