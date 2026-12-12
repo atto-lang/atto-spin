@@ -92,6 +92,8 @@ pub susp fnc main(): void {
   val pooledShared = http_routing.path("/pooled/shared", arr[http_routing.literal("pooled"), http_routing.literal("shared")]);
   val freshIsolated = http_routing.path("/fresh/isolated", arr[http_routing.literal("fresh"), http_routing.literal("isolated")]);
   val pooledIsolated = http_routing.path("/pooled/isolated", arr[http_routing.literal("pooled"), http_routing.literal("isolated")]);
+  // Handlers are transferred into the application's sole ownership.
+  // The application exposes read-only counters by registration index afterward.
   builder.get(borrow! freshShared, http.handler("FreshShared")).unwrap();
   builder.get(borrow! pooledShared, http.handler("ReusedShared").pooled(/* BENCHMARK_POOL */ 100)).unwrap();
   builder.get(borrow! freshIsolated, http.handler("FreshIsolated")).unwrap();
@@ -108,12 +110,31 @@ pub susp fnc main(): void {
     app.dispatch(take! request);
   }
   await server.shutdown(1000);
+  // Read once after shutdown; preserve the six-field legacy receipt.
+  val int shared_created = app.handler_created(1);
+  val int shared_reused = app.handler_reused(1);
+  val int isolated_created = app.handler_created(3);
+  val int isolated_reused = app.handler_reused(3);
+  val int accepted = server.accepted;
+  val int completed = server.completed;
+  val int rejected = server.rejected;
+  val int active = server.active;
   stdio.println("POOL_COUNTERS");
-  stdio.println(server.pooled_created);
-  stdio.println(server.pooled_reused);
-  stdio.println(server.accepted);
-  stdio.println(server.completed);
-  stdio.println(server.rejected);
-  stdio.println(server.active);
+  stdio.println(shared_created + isolated_created);
+  stdio.println(shared_reused + isolated_reused);
+  stdio.println(accepted);
+  stdio.println(completed);
+  stdio.println(rejected);
+  stdio.println(active);
+  // Distinct versioned marker for route-attributed counters.
+  stdio.println("POOL_ROUTE_COUNTERS_V1");
+  stdio.println(shared_created);
+  stdio.println(shared_reused);
+  stdio.println(isolated_created);
+  stdio.println(isolated_reused);
+  stdio.println(accepted);
+  stdio.println(completed);
+  stdio.println(rejected);
+  stdio.println(active);
   return;
 }
