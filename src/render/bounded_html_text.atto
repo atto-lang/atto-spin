@@ -3,6 +3,10 @@ import module alloc_string from "atto.alloc/string";
 import module html_text_width_v1 from "atto.std/html_text_width_v1";
 
 define module bounded_html_text as
+  fnc copy_octet(borrow Array<int> bytes, int index) -> Option<int> {
+    return bytes.get_copy(index);
+  }
+
   fnc emit_octet(borrow! mut Array<int> out, int octet): void {
     if octet == 0; then
       out.add(239); out.add(191); out.add(189);
@@ -35,7 +39,7 @@ define module bounded_html_text as
     pub size() -> int { return self.bytes.size; }
     pub byte_copy(int index) -> int {
       if index < 0 || index >= self.bytes.size; then return -1; fi
-      return self.bytes.get_copy(index).unwrap_or(-1);
+      return copy_octet(borrow! self.bytes, index).unwrap_or(-1);
     }
 
     // No suspension or exported mutable views. False leaves receiver intact.
@@ -61,7 +65,7 @@ define module bounded_html_text as
       }
       let mut Array<int> staged = new Array<int>();
       for (let int i = 0; i < old; i++) {
-        staged.add(self.bytes.get_copy(i).unwrap());
+        staged.add(copy_octet(borrow! self.bytes, i).unwrap());
       }
       for (let int i = 0; i < input.size; i++) {
         emit_octet(borrow! mut staged, input.get_copy(i).unwrap());
