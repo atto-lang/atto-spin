@@ -1,0 +1,3 @@
+// Independently loaded replacement; identical public scalar ABI.
+pub fnc main(): void { return; }
+pub fnc render_version(): int { return 2; }

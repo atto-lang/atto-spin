@@ -1,0 +1,44 @@
+name: Spin hot deployment guest HTTP replay
+on:
+  pull_request:
+    paths:
+      - 'HOT_DEPLOY_JAVA_REF'
+      - 'examples/hot-deploy/**'
+      - 'verification/hot-deploy/**'
+      - 'scripts/test-hot-deploy-java.sh'
+      - '.github/workflows/hot-deploy-guest-java.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  java-hot-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact Spin checkout
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: bash scripts/verify_ci_checkout_head.sh
+      - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
+        with:
+          version: '25.3'
+          java-version: '25'
+          distribution: 'graalvm'
+          github-token: ${{ github.token }}
+      - name: Fetch exact public Java compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          pin="$(git show HEAD:HOT_DEPLOY_JAVA_REF)"
+          [[ "$pin" =~ ^[0-9a-f]{40}$ ]]
+          git init "$RUNNER_TEMP/compiler"
+          git -C "$RUNNER_TEMP/compiler" remote add origin https://github.com/atto-lang/atto-source.java.git
+          git -C "$RUNNER_TEMP/compiler" fetch --depth=1 origin "$pin"
+          git -C "$RUNNER_TEMP/compiler" checkout --detach FETCH_HEAD
+          git -C "$RUNNER_TEMP/compiler" submodule update --init --recursive
+      - name: Execute real guest generations over stable loopback HTTP listener
+        run: bash scripts/test-hot-deploy-java.sh "$RUNNER_TEMP/compiler"

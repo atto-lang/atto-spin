@@ -1,0 +1,3 @@
+// Trusted, import-free stateless route image; no detached work.
+pub fnc main(): void { return; }
+pub fnc render_version(): int { return 1; }
