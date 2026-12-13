@@ -2,7 +2,12 @@
 # Candidate only. Preserve the historical SOURCE_REF and its receipt.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-[[ $# == 1 ]] || { echo 'usage: replay-spec-tip-java.sh CLEAN_JAVA_CHECKOUT' >&2; exit 64; }
+compiler_tests=false
+if [[ ${1:-} == --compiler-tests ]]; then
+  compiler_tests=true
+  shift
+fi
+[[ $# == 1 ]] || { echo 'usage: replay-spec-tip-java.sh [--compiler-tests] CLEAN_JAVA_CHECKOUT' >&2; exit 64; }
 src="$(cd "$1" && pwd -P)" || { echo "Cannot resolve compiler checkout" >&2; exit 65; }
 cd "$root"
 spin_sha="$(git rev-parse --verify HEAD)"
@@ -28,9 +33,52 @@ spin_dirty="$(git status --porcelain --untracked-files=all --ignore-submodules=n
 java_bin="${SPIN_JAVA_BIN:-java}"
 version="$("$java_bin" -version 2>&1)"
 grep -Eq '^(openjdk|java) version "25([.+" ]|$)' <<< "$version" || exit 65
-(cd "$src" && mvn -B -ntp -q -DskipTests clean package dependency:build-classpath -Dmdep.outputFile=target/classpath.txt)
+maven_options=(-q -DskipTests)
+if "$compiler_tests"; then
+  maven_options=(
+    -Dtest=SpinScalarPolicyGuestTest,AllocStringLinkedGuestTest,AuditCallReceiverLoanTest,TrapResultSemanticsTest,NativeHttpTest
+    -DfailIfNoTests=true
+  )
+fi
+(cd "$src" && mvn -B -ntp "${maven_options[@]}" clean package \
+  org.apache.maven.plugins:maven-dependency-plugin:3.7.0:build-classpath -Dmdep.outputFile=target/classpath.txt)
+if "$compiler_tests"; then
+  python3 - "$src/target/surefire-reports" <<'PY'
+import sys
+from pathlib import Path
+from xml.etree import ElementTree
+
+reports = Path(sys.argv[1])
+suites = {
+    "SpinScalarPolicyGuestTest": (
+        2, {"explicitRegistryPackagesOriginalSourceBytes", "allSharedPolicyFixturesExecuteWithActualImports"}
+    ),
+    "AllocStringLinkedGuestTest": (1, {"strictUtf8AndOwnedAppendExecuteActualLibrary"}),
+    "AuditCallReceiverLoanTest": (12, set()),
+    "TrapResultSemanticsTest": (1, {"suspendedIfConditionFailureRunsCatchAndFinallyOnce"}),
+    "runtime.NativeHttpTest": (
+        4,
+        {
+            "dispatchLanesOverlapWithOneExclusiveAcceptOwner",
+            "guestDispatchSharesAReadonlyConfigurationSnapshot",
+            "guestServeRejectsUncheckedDispatcherMethods",
+            "acceptTimingSeparatesWaitingConsumerFromQueuedRequest",
+        },
+    ),
+}
+for name, (minimum_count, required_cases) in suites.items():
+    suite = ElementTree.parse(reports / f"TEST-dev.oreslang.{name}.xml").getroot()
+    if any(suite.attrib[key] != "0" for key in ("errors", "failures", "skipped")):
+        sys.exit(f"{name} reported errors, failures, or skipped tests")
+    executed = {case.attrib["name"] for case in suite.findall("testcase")}
+    if int(suite.attrib["tests"]) < minimum_count or not required_cases <= executed:
+        sys.exit(f"{name} did not execute the required tests")
+    print(f"Compiler regression suite passed: {name} ({suite.attrib['tests']} tests)")
+print("SPIN_SCALAR_REGISTERED_JVM_GUEST_PASS")
+PY
+fi
 [[ -f "$src/target/classes/dev/oreslang/launcher/OresMain.class" && -s "$src/target/classpath.txt" ]] || exit 69
-printf 'SPEC_TARGET_HEAD=%s\nSPIN_TREE=%s\nCOMPILER_TREE=%s\n' "$spec" "$(git rev-parse HEAD^{tree})" "$(git -C "$src" rev-parse HEAD^{tree})"
+printf 'SPEC_TARGET_HEAD=%s\nSPIN_TREE=%s\nCOMPILER_TREE=%s\n' "$spec" "$(git rev-parse 'HEAD^{tree}')" "$(git -C "$src" rev-parse 'HEAD^{tree}')"
 "$java_bin" -version
 mvn -version
 sha256sum "$src/target/classes/dev/oreslang/launcher/OresMain.class" "$src/target/classpath.txt"
