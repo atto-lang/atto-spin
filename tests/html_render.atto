@@ -43,6 +43,81 @@ pub fnc main(): void {
     stdio.println("FAIL: nested tag breakout");
     return;
   fi
+  // All fixed-tag factories must preserve an already escaped borrowed child.
+  // Reuse one child so an accidental move or mutation cannot hide.
+  val shared = spin_html.Html.text("<&>");
+  if spin_html.Html.html(borrow! shared).markup() != "<html>&lt;&amp;&gt;</html>"; then
+    stdio.println("FAIL: html expression-body factory");
+    return;
+  fi
+  if spin_html.Html.head(borrow! shared).markup() != "<head>&lt;&amp;&gt;</head>"; then
+    stdio.println("FAIL: head expression-body factory");
+    return;
+  fi
+  if spin_html.Html.title(borrow! shared).markup() != "<title>&lt;&amp;&gt;</title>"; then
+    stdio.println("FAIL: title expression-body factory");
+    return;
+  fi
+  if spin_html.Html.body(borrow! shared).markup() != "<body>&lt;&amp;&gt;</body>"; then
+    stdio.println("FAIL: body expression-body factory");
+    return;
+  fi
+  if spin_html.Html.main(borrow! shared).markup() != "<main>&lt;&amp;&gt;</main>"; then
+    stdio.println("FAIL: main expression-body factory");
+    return;
+  fi
+  if spin_html.Html.header(borrow! shared).markup() != "<header>&lt;&amp;&gt;</header>"; then
+    stdio.println("FAIL: header expression-body factory");
+    return;
+  fi
+  if spin_html.Html.footer(borrow! shared).markup() != "<footer>&lt;&amp;&gt;</footer>"; then
+    stdio.println("FAIL: footer expression-body factory");
+    return;
+  fi
+  if spin_html.Html.section(borrow! shared).markup() != "<section>&lt;&amp;&gt;</section>"; then
+    stdio.println("FAIL: section expression-body factory");
+    return;
+  fi
+  if spin_html.Html.div(borrow! shared).markup() != "<div>&lt;&amp;&gt;</div>"; then
+    stdio.println("FAIL: div expression-body factory");
+    return;
+  fi
+  if spin_html.Html.span(borrow! shared).markup() != "<span>&lt;&amp;&gt;</span>"; then
+    stdio.println("FAIL: span expression-body factory");
+    return;
+  fi
+  if spin_html.Html.h1(borrow! shared).markup() != "<h1>&lt;&amp;&gt;</h1>"; then
+    stdio.println("FAIL: h1 expression-body factory");
+    return;
+  fi
+  if spin_html.Html.h2(borrow! shared).markup() != "<h2>&lt;&amp;&gt;</h2>"; then
+    stdio.println("FAIL: h2 expression-body factory");
+    return;
+  fi
+  if spin_html.Html.p(borrow! shared).markup() != "<p>&lt;&amp;&gt;</p>"; then
+    stdio.println("FAIL: p expression-body factory");
+    return;
+  fi
+  if spin_html.Html.strong(borrow! shared).markup() != "<strong>&lt;&amp;&gt;</strong>"; then
+    stdio.println("FAIL: strong expression-body factory");
+    return;
+  fi
+  if spin_html.Html.em(borrow! shared).markup() != "<em>&lt;&amp;&gt;</em>"; then
+    stdio.println("FAIL: em expression-body factory");
+    return;
+  fi
+  if spin_html.Html.ul(borrow! shared).markup() != "<ul>&lt;&amp;&gt;</ul>"; then
+    stdio.println("FAIL: ul expression-body factory");
+    return;
+  fi
+  if spin_html.Html.li(borrow! shared).markup() != "<li>&lt;&amp;&gt;</li>"; then
+    stdio.println("FAIL: li expression-body factory");
+    return;
+  fi
+  if shared.markup() != "&lt;&amp;&gt;"; then
+    stdio.println("FAIL: borrowed child changed");
+    return;
+  fi
   stdio.println("HTML_RENDER_OK");
   return;
 }

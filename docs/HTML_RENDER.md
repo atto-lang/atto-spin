@@ -77,3 +77,7 @@ contain byte-identical native typed-HTML implementation and tests. The primary
 CI guest golden test executes `tests/html_render.atto` and also type-checks
 the legacy `.ores` source. No Java/C# HTML renderer, raw markup escape hatch,
 actor reentrancy or cross-actor ownership transfer is introduced.
+
+## Named expression-body migration candidate
+
+This draft replaces only the 17 fixed-tag named static factory bodies in the canonical `.atto` file with `: Html -> expression;`. It leaves the private wrapper, escaping implementation, constructors, document/fragment APIs and legacy `.ores` compatibility snapshot unchanged. The legacy fixture is intentionally not byte-identical in this candidate. The historical production SOURCE_REF is unchanged. Candidate replay pins the unmerged Java parser commit and spec proposal, and must execute the exact source before merging. Other callable-valued member spellings are deliberately not substituted for named methods; they require their own static binding implementation and identity checks.
