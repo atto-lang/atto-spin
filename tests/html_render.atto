@@ -21,24 +21,30 @@ pub fnc main(): void {
   fi
 
   val title_text = spin_html.Html.text("X & Y");
-  val title_node = spin_html.Html.title(borrow! title_text);
-  val title = spin_html.Html.head(borrow! title_node);
+  val title_node = spin_html.Html.title(title_text);
+  // The implicit read loan must not consume the original Html owner.
+  val title_again = spin_html.Html.title(title_text);
+  if title_again.markup() != title_node.markup() || title_text.markup() != "X &amp; Y"; then
+    stdio.println("FAIL: implicit readonly argument consumed its owner");
+    return;
+  fi
+  val title = spin_html.Html.head(title_node);
   val heading_text = spin_html.Html.text("Hello <world>");
-  val heading = spin_html.Html.h1(borrow! heading_text);
+  val heading = spin_html.Html.h1(heading_text);
   val paragraph_text = spin_html.Html.text("safe");
-  val paragraph = spin_html.Html.p(borrow! paragraph_text);
+  val paragraph = spin_html.Html.p(paragraph_text);
   val content_fragment = spin_html.Html.fragment(arr[heading, paragraph]);
-  val main_node = spin_html.Html.main(borrow! content_fragment);
-  val body = spin_html.Html.body(borrow! main_node);
+  val main_node = spin_html.Html.main(content_fragment);
+  val body = spin_html.Html.body(main_node);
   val root_fragment = spin_html.Html.fragment(arr[title, body]);
-  val root = spin_html.Html.html(borrow! root_fragment);
-  val page = spin_html.Html.document(borrow! root);
+  val root = spin_html.Html.html(root_fragment);
+  val page = spin_html.Html.document(root);
   if page.markup() != "<!doctype html><html><head><title>X &amp; Y</title></head><body><main><h1>Hello &lt;world&gt;</h1><p>safe</p></main></body></html>"; then
     stdio.println("FAIL: element composition");
     return;
   fi
   val dangerous_text = spin_html.Html.text("</div><script>");
-  val safe_div = spin_html.Html.div(borrow! dangerous_text);
+  val safe_div = spin_html.Html.div(dangerous_text);
   if safe_div.markup() != "<div>&lt;/div&gt;&lt;script&gt;</div>"; then
     stdio.println("FAIL: nested tag breakout");
     return;

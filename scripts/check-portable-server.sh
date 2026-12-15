@@ -44,7 +44,7 @@ linked_executed=0
 while IFS= read -r -d '' path; do
   [[ -f $path && ! -L $path ]] || die "missing or symlinked source: $path"
   case "$path" in
-    src/*)
+    src/*|examples/render_support/page.atto)
       printf 'MODULE (checked through imports): %s\n' "$path"
       modules=$((modules + 1))
       ;;
@@ -74,7 +74,7 @@ while IFS= read -r -d '' path; do
         fi
       fi
       ;;
-    examples/*|tests/*|verification/html_text.atto)
+    examples/*|tests/*|verification/html_text.atto|verification/http_text_actor.atto)
       printf 'CHECK: %s\n' "$path"
       if ! run "$adapter" --check --platform=server "$root/$path"; then
         failed=$((failed + 1))
@@ -105,6 +105,7 @@ export ORESLANG_BIN="$adapter"
 run bash "$root/scripts/replay-router-candidate.sh" "$adapter" "$compiler_sha"
 run python3 -B "$root/tests/integration.py"
 run python3 -B "$root/tests/integration.py" --concurrent-profile
+run python3 -B "$root/tests/render_dual_mode.py"
 verify_checkout "$root" "$spin_sha"
 verify_checkout "$compiler_dir" "$compiler_sha"
 [[ "$(git hash-object -- "$adapter")" == "$adapter_hash" ]] || die 'adapter changed during replay'

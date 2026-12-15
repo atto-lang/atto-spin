@@ -263,3 +263,29 @@ mixed server now reaches its `val request = http.claim(mail.value)` binding.
 Spin's typed exchange claim, request operations, router and actor suspension
 remain open on LLVM.
 [LLVM compiler draft](https://github.com/atto-lang/atto-source.llvm/pull/2046)
+
+## Java replay of implicit borrowing and both actor modes
+
+Spin `73acec824f517142b9ecb9aa5f7fa62a581f539c` (tree
+`dd870be9492fe62324345b45669f83acdb339202`) was tested with Java
+`c6b7098567bfe3cf25b6bfd10e0a7bbfb360c25f` (tree
+`2176617f36bfa869662a479f53a24132bcc53395`). The Java candidate includes
+the merged implicit call-loan reservation fix. The source pins spec
+`7045b5e36e302d7fbdf1c4c95d15616c0a2fa532`.
+[Java loan fix](https://github.com/atto-lang/atto-source.java/pull/3591)
+
+Forty-six focused Java borrow, actor isolation and HTTP tests passed.
+The replay checked 16 entrypoints and four imported modules. It executed all
+four linked allocation, escape and text-width fixtures, the router and HTML
+goldens and 144 HTTP checks, including 25 raw-wire checks. The concurrent
+profile completed 33 exchanges with zero still active. The rendering demo
+returned 16 shared and 16 isolated responses whose escaped bodies and
+headers matched exactly.
+
+Readonly call sites use plain arguments where the compiler checked owner
+reuse. Mutable calls use `mut` and dispatch keeps its `take!` handoff. The
+candidate keeps explicit parameter contracts and two router decision borrows
+where inference reported a move. Java accepts `susp receive` and its
+executable `isoactor` spelling. The stronger `define isolated actor`
+declaration still requires compiler-owned arena and sealed-state lowering.
+[Spin migration](https://github.com/atto-lang/atto-spin/pull/21)

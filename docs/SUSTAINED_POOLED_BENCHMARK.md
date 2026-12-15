@@ -11,14 +11,14 @@ mode and concurrency** (six independent trials = 18 minutes minimum).
 It compiles the tracked canonical `tests/sustained-pool-server.atto` without creating any untracked source and exercises `/pooled/shared` and `/pooled/isolated`. The pool size (100) and admission capacity (10000) are committed fixture settings; changing them requires a reviewed source commit and new proof, not a dirty worktree override.
 
 It reports the mean and p50/p95/p99 response time per request, completed
-responses/second, response validation failures, and real actor-created vs
-dispatch counters. Socket setup is excluded from response latency; burst
-benchmark comparisons therefore measure a different thing. The client
-uses an approximate 0.1ms-bucket histogram. No retries are hidden.
+responses/second, response validation failures, and actor creation and
+reuse counts. Each latency starts at the request write. Percentiles use
+the ordered timings of verified responses, rounded to 0.001 ms. The
+client reports each failed attempt.
 
 ```bash
 python3 scripts/test-sustained-client.py
-python3 scripts/sustained-matrix.py --duration 180 --concurrency 100,1000,10000 \
+python3 scripts/sustained-matrix.py --warmup 10 --duration 180 --concurrency 100,1000,10000 \
   --pool-size 100 --capacity 10000 --out /tmp/spin-sustained-run
 ```
 
@@ -34,10 +34,14 @@ is recorded in the benchmark metadata.
 A GitHub runner may be CPU/memory/FD-limited at 10,000 open connections, and
 100% success is an *acceptance metric*, not an assumed result. Keep malformed
 responses, 503s, aborted connections, and timeouts visible. `--duration 180`
-means 180s of request production after connection ramp-up; tail requests can
-take additional time. One sustained run per configuration avoids conflating
-actor creation with transport admission. CPU and server allocations need
-separate instrumented runs.
+means 180s of request production after the configured warmup. Clients reuse
+their connections across that boundary. A response belongs to the window
+in which its request started, and tail requests can take additional time.
+Warmup responses are verified and reconciled with the guest's final counters.
+Latency uses only requests started during measurement. Throughput divides
+those successes by the measurement time plus the final drain. The hosted
+workflow publishes result, provenance, resource and validation JSON in its
+`spin-java-pooled-results` artifact.
 
 ## Client/server CPU attribution
 
@@ -65,8 +69,29 @@ The pinned compiler exposes `HttpHandler.created` and `HttpHandler.reused`, **no
 
 ### Current compiler candidate replay
 
-Use `--candidate-java` with `SPIN_JAVA_CHECKOUT` and `SPIN_JAVA_SHA` matching committed `JAVA_SPEC_TIP_REF`, after a clean compiler build. The default historical path still requires `SOURCE_REF`; neither path silently falls back. The pooled guest workflow runs a short shared/isolated smoke on PR changes and exposes an opt-in full 180-second matrix via workflow_dispatch. Each trial requires accepted = completed = verified responses + one stop exchange and created + reused = verified responses. Smoke does not establish sustained-load performance or native AOT parity.
+Use `--candidate-java` with `SPIN_JAVA_CHECKOUT` and `SPIN_JAVA_SHA` matching committed `JAVA_SPEC_TIP_REF`, after a clean compiler build. The default historical path requires `SOURCE_REF`. The pooled guest workflow runs a short shared/isolated smoke on PR changes and exposes an opt-in 180-second matrix with 10 seconds of warmup per trial. Each trial requires accepted = completed = all verified responses + one stop exchange and created + reused = all verified responses.
 
 ### Counter wire compatibility
 
 The fixture preserves the existing six-value `POOL_COUNTERS` aggregate receipt used by `run-sustained-comparison.py`, then emits `POOL_ROUTE_COUNTERS_V1` with eight values. The matrix requires both and cross-checks aggregate counts against the route counts and identical transport counters; missing, duplicate, truncated or disagreeing receipts fail. This avoids silently changing the old reader's positional ABI.
+
+## Recorded Java baseline on Linux x86-64
+
+The four-CPU GitHub runner used Oracle GraalVM 25.3.4.1. Each trial spent 10
+seconds warming up, followed by 180 seconds of request production. The run
+pinned Spin `2a5d93ff576f358cf55facb8adc05b13673364bf` and the Java compiler
+`c6b7098567bfe3cf25b6bfd10e0a7bbfb360c25f`. [Run and raw JSON](https://github.com/atto-lang/atto-spin/actions/runs/48995151136)
+
+| Concurrent clients | Actor mode | Verified responses/s | p99 (ms) | HTTP 503s during measurement | Trial |
+|---:|---|---:|---:|---:|---|
+| 100 | Shared | 3,282 | 36.0 | 0 | Pass |
+| 100 | Isolated | 3,418 | 34.2 | 0 | Pass |
+| 1,000 | Shared | 3,228 | 332.4 | 0 | Pass |
+| 1,000 | Isolated | 3,421 | 325.5 | 0 | Pass |
+| 10,000 | Shared | 3,167 | 3,340.8 | 228 | Fail |
+| 10,000 | Isolated | 3,328 | 3,143.2 | 345 | Fail |
+
+The two 10,000-client trials failed the admission requirement. Including warmup,
+the server rejected 364 shared and 515 isolated requests. All six trials drained
+to zero active exchanges. Each row represents one trial. The 100-client and
+1,000-client rows establish the first Linux checkpoints for a common workload.

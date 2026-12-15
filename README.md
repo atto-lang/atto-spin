@@ -185,3 +185,9 @@ See [framing replay history](docs/HTTP_FRAMING_JAVA2629_CANDIDATE.md). The expan
 ## Sustained pooled-actor benchmark (review candidate)
 
 [PR #9](https://github.com/ores-truffle-oreslang/oreslang-spin/pull/9) provides a separate, opt-in native Java guest benchmark and Linux process resource sampler. It uses the canonical tracked `tests/sustained-pool-server.atto` fixture, exact Git checkout/pin guards and 180-second configurable sustained HTTP requests. Run `python3 scripts/test-sustained-matrix.py` and `python3 scripts/sustained-matrix.py --duration 180 --concurrency 100,1000,10000 --out /tmp/spin-pooled-sustained` from an admitted clean checkout. Host-only harness tests are not guest benchmark results; record real CI runner, SHA/tree, resource limits and nonzero steps. See [benchmark contract](docs/SUSTAINED_POOLED_BENCHMARK.md).
+
+### Current AttoLang source migration (candidate)
+
+Use plain arguments for readonly calls such as `builder.get(path, handler)` and `Html.h1(child)`. Use `mut request` for an exclusive call loan and `take! request` to hand ownership to the dispatcher. The canonical source still declares explicit loan contracts where the current compiler needs them across module and HTTP capability boundaries.
+
+The rendering example (`examples/render.atto`) prints its loopback port at startup and serves the same escaped page at `/page?name=Alice` through an isolated actor and `/page/shared?name=Alice` through a shared-scheduled actor. Both use `susp receive`, claim their own exchange, and create a fresh page through the same imported renderer. Responses report the actor mode in `X-Actor-Mode`. The pinned Java compiler uses `define isoactor` for its executable isolated actor API.

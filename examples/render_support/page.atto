@@ -1,0 +1,19 @@
+import module spin_html from "../../src/render/html";
+
+define module demo_page as
+  pub fnc render(String name) -> spin_html.Html {
+    val heading_text = spin_html.Html.text("Hello from AttoLang");
+    val heading = spin_html.Html.h1(heading_text);
+    val greeting_text = spin_html.Html.text(name);
+    val greeting = spin_html.Html.p(greeting_text);
+    val content_fragment = spin_html.Html.fragment(arr[heading, greeting]);
+    val content = spin_html.Html.main(content_fragment);
+    val title_text = spin_html.Html.text("Spin SSR");
+    val title = spin_html.Html.title(title_text);
+    val head = spin_html.Html.head(title);
+    val body = spin_html.Html.body(content);
+    val page_fragment = spin_html.Html.fragment(arr[head, body]);
+    val page_root = spin_html.Html.html(page_fragment);
+    return spin_html.Html.document(page_root);
+  }
+end

@@ -26,11 +26,14 @@ class SustainedTests(unittest.IsolatedAsyncioTestCase):
         server=await asyncio.start_server(serve,"127.0.0.1",0)
         try:
             args=argparse.Namespace(host="127.0.0.1",port=server.sockets[0].getsockname()[1],
-                                    path="/shared",mode="shared",concurrency=3,duration=0.25,timeout=2)
+                                    path="/shared",mode="shared",concurrency=3,duration=0.25,warmup=0.1,timeout=2)
             result=await client.benchmark(args)
             self.assertEqual(result["errors"],{})
-            self.assertEqual(result["successes"],calls)
+            self.assertEqual(result["successes"] + result["warmup"]["successes"],calls)
             self.assertEqual(result["attempts"],result["successes"])
+            self.assertGreater(result["warmup"]["successes"],0)
+            self.assertEqual(result["warmup"]["attempts"],result["warmup"]["successes"])
+            self.assertEqual(result["connections"],0)
             self.assertGreater(calls,3)
             self.assertEqual(sockets,3)
             self.assertGreater(result["reused_connections"],0)

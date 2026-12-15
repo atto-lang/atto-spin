@@ -54,6 +54,13 @@ class BenchContracts(unittest.TestCase):
         self.assertTrue(bench.violations(result, {**runtime, "accepted": 102}, 100, "shared"))
         isolated = dict(runtime, created_shared=0, reused_shared=0, created_isolated=2, reused_isolated=98)
         self.assertEqual(bench.violations(result, isolated, 100, "isolated"), [])
+        warmed = {**result, "warmup_requested_s": 1,
+                  "warmup": dict(attempts=5, successes=5, errors={}, status={"200": 5})}
+        lifetime = {**runtime, "accepted": 106, "completed": 106, "reused_shared": 103}
+        self.assertEqual(bench.violations(warmed, lifetime, 100, "shared"), [])
+        self.assertTrue(bench.violations(warmed, runtime, 100, "shared"))
+        failed_warmup = {**warmed, "warmup": {**warmed["warmup"], "errors": {"TimeoutError": 1}}}
+        self.assertTrue(bench.violations(failed_warmup, lifetime, 100, "shared"))
 
 if __name__ == "__main__":
     unittest.main()
