@@ -4,7 +4,7 @@ import module spin_html_text from "./html_text.atto";
 // The only public constructor treats its input as UNTRUSTED TEXT.
 // Raw HTML is created exclusively by this class's fixed-tag factories.
 define module spin_html as
-  pub define class Html as
+  pub class Html as
     let String encoded;
 
     pub constructor(String untrusted_text) {
@@ -30,7 +30,7 @@ define module spin_html as
     pub static fnc fragment(Array<Html> children) -> Html {
       let String combined = "";
       for (const child of children) {
-        set combined = combined + child.encoded;
+        set combined <- combined + child.encoded;
       }
       let mut Html result = new Html("");
       result.encoded = combined;
