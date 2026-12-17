@@ -62,6 +62,15 @@ def violations(result, runtime, pool_size, mode):
         failures.append("attempts and successes differ or too few requests")
     if result.get("errors") or result.get("status") != {"200": result["successes"]}:
         failures.append("invalid responses or non-200 HTTP status")
+    # Latencies describe only successful measured responses, never warmup.
+    samples = result.get("latency_samples")
+    percentiles = [result.get(key) for key in ("p50_ms", "p95_ms", "p99_ms", "p999_ms")]
+    if (type(samples) is not int or samples != result.get("successes")
+            or result.get("latency_quantile_method") != "nearest_rank"
+            or any(type(value) not in (int, float) or not math.isfinite(value) or value < 0
+                   for value in percentiles)
+            or percentiles != sorted(percentiles)):
+        failures.append("missing or inconsistent measured latency receipt")
     warmup = result.get("warmup", {})
     warmup_successes = warmup.get("successes", 0)
     if ((result.get("warmup_requested_s", 0) and not warmup_successes)
@@ -219,7 +228,9 @@ def run_trial(args, concurrency, mode, env, output):
                 raise AssertionError("; ".join(failed))
             print(json.dumps({"tag": tag, "result": "PASS", "attempts": result["attempts"],
                               "successes": result["successes"], "warmup": result["warmup"],
-                              "successful_rps": result["successful_rps"], "p99_ms": result["p99_ms"],
+                              "successful_rps": result["successful_rps"], "p50_ms": result["p50_ms"],
+                              "p95_ms": result["p95_ms"], "p99_ms": result["p99_ms"],
+                              "p999_ms": result["p999_ms"], "latency_samples": result["latency_samples"],
                               "runtime": runtime}), flush=True)
         finally:
             (output / (tag + ".stdout.log")).write_text("\n".join(stdout) + "\n")

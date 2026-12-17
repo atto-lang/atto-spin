@@ -95,3 +95,14 @@ The two 10,000-client trials failed the admission requirement. Including warmup,
 the server rejected 364 shared and 515 isolated requests. All six trials drained
 to zero active exchanges. Each row represents one trial. The 100-client and
 1,000-client rows establish the first Linux checkpoints for a common workload.
+
+### Tail latency receipt
+
+The existing sustained client records `p50_ms`, `p95_ms`, `p99_ms`, `p999_ms`,
+`latency_samples` and `latency_quantile_method=nearest_rank`. Each latency
+sample corresponds to one successful measured response; warmup is excluded.
+The matrix rejects missing/nonfinite/negative/unordered percentiles and mismatched
+sample counts. P99.9 on fewer than 1,000 samples is a coarse descriptive value,
+not a statistically qualified tail estimate. Closed-loop latency is not an
+open-loop offered-load SLO measurement. Existing 503/admission and drain gates
+remain unchanged. These fields do not retroactively qualify old artifacts.

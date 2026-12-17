@@ -140,7 +140,8 @@ async def benchmark(args):
                    successful_rps=round(results['successes']/elapsed,3),
                    mean_ms=round(statistics.mean(values),3) if values else None,
                    p50_ms=quantile(values,.5),p95_ms=quantile(values,.95),
-                   p99_ms=quantile(values,.99),
+                   p99_ms=quantile(values,.99),p999_ms=quantile(values,.999),
+                   latency_samples=len(values),latency_quantile_method='nearest_rank',
                    success_rate=round(results['successes']/results['attempts'],6) if results['attempts'] else 0,
                    semantics='closed-loop keepalive HTTP clients; 1 suspends checkpoint + 1 rt cooperate + 1 awaited async HTTP response per request')
     return results
