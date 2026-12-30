@@ -2,8 +2,8 @@
 import module alloc_string from "atto.alloc/string";
 import namespace html_text_width_v1 from core.html_text_width_v1;
 
-define module bounded_html_text as
-  fnc copy_octet(borrow Array<int> bytes, int index) -> Option<int> {
+define pub module bounded_html_text as
+  fnc copy_octet(borrow! Array<int> bytes, int index) -> Option<int> {
     return bytes.get_copy(index);
   }
 

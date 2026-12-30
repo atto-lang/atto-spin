@@ -1,6 +1,6 @@
 import module bounded_html_text from "../src/render/bounded_html_text.atto";
 
-pub fnc main(): int {
+pub routine main(): int {
   let mut b = new bounded_html_text.TextBuffer(16, 16);
   val Array<int> amp = Array.of(65, 38);
   val Array<int> lt = Array.of(60);
@@ -14,7 +14,7 @@ pub fnc main(): int {
   if !b.append_text(empty) do return 6; fi
   val Array<int> expected = Array.of(65, 38, 97, 109, 112, 59, 38, 108, 116, 59);
   if b.size() != expected.size do return 7; fi
-  for (let int i = 0; i < expected.size; i++) {
+  for (let int i = 0; i < expected.size; set i++) {
     if b.byte_copy(i) != expected.get_copy(i).unwrap() do return 8; fi
   }
   if b.byte_copy(-1) != -1 || b.byte_copy(b.size()) != -1 do return 9; fi
@@ -24,7 +24,7 @@ pub fnc main(): int {
   val Array<int> escaped = Array.of(239, 191, 189, 240, 159, 152, 128, 38, 35, 51, 57, 59);
   if !unicode.append_text(mixed) do return 10; fi
   if unicode.size() != escaped.size do return 11; fi
-  for (let int i = 0; i < escaped.size; i++) {
+  for (let int i = 0; i < escaped.size; set i++) {
     if unicode.byte_copy(i) != escaped.get_copy(i).unwrap() do return 12; fi
   }
 
@@ -51,7 +51,7 @@ pub fnc main(): int {
   if output_bound.append_text(late_overflow) do return 22; fi
   val Array<int> amp_escaped = Array.of(65, 38, 97, 109, 112, 59);
   if output_bound.size() != amp_escaped.size do return 23; fi
-  for (let int i = 0; i < amp_escaped.size; i++) {
+  for (let int i = 0; i < amp_escaped.size; set i++) {
     if output_bound.byte_copy(i) != amp_escaped.get_copy(i).unwrap() do return 24; fi
   }
   // The identical rejection must hold for a transient-only budget limit.
@@ -59,7 +59,7 @@ pub fnc main(): int {
   if !transient_bound.append_text(amp) do return 25; fi
   if transient_bound.append_text(late_overflow) do return 26; fi
   if transient_bound.size() != amp_escaped.size do return 27; fi
-  for (let int i = 0; i < amp_escaped.size; i++) {
+  for (let int i = 0; i < amp_escaped.size; set i++) {
     if transient_bound.byte_copy(i) != amp_escaped.get_copy(i).unwrap() do return 28; fi
   }
   // Exact boundary: one plain byte plus the six-octet quote fits seven slots.
@@ -67,7 +67,7 @@ pub fnc main(): int {
   if !output_bound.append_text(exact) || !transient_bound.append_text(exact) do return 29; fi
   val Array<int> full = Array.of(65, 38, 97, 109, 112, 59, 65, 38, 113, 117, 111, 116, 59);
   if output_bound.size() != full.size || transient_bound.size() != full.size do return 30; fi
-  for (let int i = 0; i < full.size; i++) {
+  for (let int i = 0; i < full.size; set i++) {
     if output_bound.byte_copy(i) != full.get_copy(i).unwrap() || transient_bound.byte_copy(i) != full.get_copy(i).unwrap() do return 31; fi
   }
   // Remaining escaped character not covered by the earlier positive cases.

@@ -71,7 +71,7 @@ pub susp fnc main(): void {
   let int peak = 0;
   loop {
     val request = await server.accept();
-    if server.active > peak do peak = server.active; fi
+    if server.active > peak do set peak <- server.active; fi
     if request.target eq "/__stop" do
       await request.respond(200, "text/plain", "stop");
       break;
