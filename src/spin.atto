@@ -46,10 +46,12 @@ define pub module spin as
       for (let int i = 0; i < count; set i++) {
         val segment = self.pattern.segment_at(i);
         if segment.kind == 1 do
-          exchange.add_param(segment.value, exchange.path_at(i));
+          val String parameter_value = exchange.path_at(i);
+          exchange.add_param(segment.value, parameter_value);
         elif segment.kind == 2 do
           for (let int j = i; j < exchange.path_size; set j++) {
-            exchange.add_param(segment.value, exchange.path_at(j));
+            val String parameter_value = exchange.path_at(j);
+            exchange.add_param(segment.value, parameter_value);
           }
         fi
       }
