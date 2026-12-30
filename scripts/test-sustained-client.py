@@ -3,7 +3,10 @@ import asyncio
 import argparse
 import importlib.machinery
 from pathlib import Path
+import time
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 client=importlib.machinery.SourceFileLoader("spin_sustained",str(Path(__file__).with_name("sustained-client.py"))).load_module()
 
@@ -17,15 +20,17 @@ class SustainedTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_keep_alive_validates_many_responses_without_reconnecting(self):
         sockets=0
-        calls=0
+        rounds=[]
         async def serve(reader,writer):
             nonlocal sockets,calls
+            index=sockets
             sockets+=1
+            rounds.append(0)
             try:
                 while True:
                     try:await reader.readuntil(b"\r\n\r\n")
                     except asyncio.IncompleteReadError:break
-                    calls+=1
+                    rounds[index]+=1
                     writer.write(b"HTTP/1.1 200 OK\r\nContent-Length: 3\r\nX-Actor-Mode: shared\r\nX-Work-Verified: 1\r\n\r\nok\n")
                     await writer.drain()
             finally:
@@ -33,8 +38,17 @@ class SustainedTests(unittest.IsolatedAsyncioTestCase):
         server=await asyncio.start_server(serve,"127.0.0.1",0)
         try:
             args=argparse.Namespace(host="127.0.0.1",port=server.sockets[0].getsockname()[1],
-                                    path="/shared",mode="shared",concurrency=3,duration=0.25,warmup=0.1,timeout=2)
-            result=await client.benchmark(args)
+                                    path="/shared",mode="shared",concurrency=3,duration=4,warmup=2,timeout=2)
+            # A loaded runner can spend the whole warmup opening sockets.
+            # Advance only the benchmark window after each round of real
+            # requests. asyncio deadlines and latency measurements stay real.
+            def completed_rounds():
+                return min(rounds) if sockets >= args.concurrency else 0
+
+            clock = SimpleNamespace(monotonic=completed_rounds, perf_counter=time.perf_counter)
+            with patch.object(client, "time", clock):
+                result=await asyncio.wait_for(client.benchmark(args), timeout=10)
+            calls=sum(rounds)
             self.assertEqual(result["errors"],{})
             self.assertEqual(result["successes"] + result["warmup"]["successes"],calls)
             self.assertEqual(result["attempts"],result["successes"])
