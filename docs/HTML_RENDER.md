@@ -1,10 +1,9 @@
 # Native AttoLang HTML rendering (initial Spin slice)
 
-**Status: experimental; requires exact pinned compiler.** This change adds a
-typed and safely escaped HTML value in `src/render/html.atto`, plus a
-`spin.render_html` response adapter. It deliberately does **not** add an
-actor kind to the core compiler. Use an existing `define actor` or
-`define isoactor` with a single-use `http.claim` token.
+Spin provides a typed, escaped HTML value in `src/render/html.atto` and a
+`spin.render_html` response adapter. On the pinned Java compiler, the
+example uses `define actor` and `define isoactor`. Each handler claims its
+exchange with a single-use `http.claim` token before rendering.
 
 ## Shape and ownership
 
@@ -36,12 +35,16 @@ val title = spin_html.Html.h1(spin_html.Html.text(request.query("name")));
 val page = spin_html.Html.document(
     spin_html.Html.html(spin_html.Html.body(title))
 );
-val Future<void> reply = spin.render_html(rt borrow request, 200, rt borrow page);
+val Future<void> reply = spin.render_html(mut request, 200, page);
 await reply;
 self.end();
 ```
 
-See `examples/render.atto` for a full routing + isolated actor example.
+See `examples/render.atto` for both shared and isolated actor routes.
+The example listens on an ephemeral loopback port and prints it after `SPIN_RENDER_READY`.
+The portable replay runs `tests/render_dual_mode.py` against that actual
+example, requiring exact escaped bodies, actor-mode and content-type headers,
+and independent request state across concurrent routes.
 `spin.render_html` delegates to the existing single-owner bounded HTTP
 response path. It sets `Content-Type: text/html; charset=utf-8` and
 `X-Content-Type-Options: nosniff`. It does not launch another actor,
@@ -73,7 +76,8 @@ should keep request-local HTML state out of actor fields.
 ## Canonical source parity
 
 The canonical `.atto` entrypoints and legacy `.ores` compatibility fixtures
-contain byte-identical native typed-HTML implementation and tests. The primary
+retain equivalent typed-HTML contracts; the canonical .atto call sites
+use implicit read loans while the legacy .ores compatibility source is unchanged. The primary
 CI guest golden test executes `tests/html_render.atto` and also type-checks
 the legacy `.ores` source. No Java/C# HTML renderer, raw markup escape hatch,
 actor reentrancy or cross-actor ownership transfer is introduced.

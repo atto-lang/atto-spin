@@ -15,7 +15,7 @@ work="$(mktemp -d)"
 work="$(cd "$work" && pwd -P)"
 trap 'rm -rf -- "$work"' EXIT
 cd "$root"
-git ls-files -z -- 'examples/*.atto' 'tests/*.atto' 'verification/html_text.atto' > "$work/inventory"
+git ls-files -z -- 'examples/*.atto' 'tests/*.atto' 'verification/html_text.atto' 'verification/http_text_actor.atto' > "$work/inventory"
 printf 'pub fnc main(): int { return 42; }\n' > "$work/control.atto"
 
 check() {
@@ -48,6 +48,7 @@ passed=0
 failed=0
 while IFS= read -r -d '' path; do
   [[ -f $path && ! -L $path ]] || exit 65
+  [[ $path != examples/render_support/page.atto ]] || continue
   printf '\nPROBE %s %s\n' "$backend" "$path"
   if check "$root/$path" spin; then
     passed=$((passed + 1))

@@ -1,0 +1,5 @@
+define module spin_http_text as
+  pub fnc text(borrow! mut HttpExchange exchange, int status, String body) -> Future<void> {
+    return exchange.respond(status, "text/plain; charset=utf-8", body);
+  }
+end
