@@ -63,7 +63,7 @@ define module bounded_html_text as
         if width < 1 || width > remaining - need do return false; fi
         set need <- need + width;
       }
-      let mut Array<int> staged = new Array<int>();
+      val Array<int> staged = new Array<int>();
       for (let int i = 0; i < old; set i++) {
         staged.add(copy_octet(borrow! self.bytes, i).unwrap());
       }

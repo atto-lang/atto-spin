@@ -30,7 +30,7 @@ define isoactor HomePage as
 end
 
 pub susp fnc main(): void {
-  let mut builder = spin.builder();
+  val builder = spin.builder();
   val home = http_routing.path("/page", arr[http_routing.literal("page")]);
   val shared = http_routing.path("/page/shared", arr[http_routing.literal("page"), http_routing.literal("shared")]);
   builder.get(home, http.handler("HomePage")).unwrap();

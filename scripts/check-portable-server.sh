@@ -106,6 +106,7 @@ printf 'HTML_TEXT_GUEST_PASS=42\n'
 export ORESLANG_COMPILER="$adapter"
 export ORESLANG_BIN="$adapter"
 run bash "$root/scripts/replay-router-candidate.sh" "$adapter" "$compiler_sha"
+run bash "$root/scripts/replay-package-consumer.sh" "$adapter"
 run python3 -B "$root/tests/integration.py"
 run python3 -B "$root/tests/integration.py" --concurrent-profile
 run python3 -B "$root/tests/render_dual_mode.py"

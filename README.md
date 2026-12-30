@@ -6,10 +6,9 @@ The authoritative language specification is **[atto-spec](https://github.com/att
 
 Treat historical `.ores` fixtures, `oreslang-*` commands, package IDs, ABIs and examples below as compatibility instructions until verified changes supersede them. No Python project tooling/tests; prefer Rust support tooling. Compiler/runtime support and parity require exact source SHA/tree, target/toolchain, executed positive and negative guest tests; host-only or zero-step CI is **not executed** evidence.
 
-An Oreslang HTTP framework that dispatches each matched request to a shared
-actor or isolated actor. Handlers use fresh actors by default; opt-in pools reuse
-workers across requests. It uses `oreslang-http-routing` for route
-matching and native `http` capabilities from `oreslang-source.java` for I/O.
+Handlers use fresh actors by default. Opt-in pools reuse workers across
+requests. The application links the declared `@atto-lang.http.routing`
+package for route matching and uses Atto's hosted `http` capabilities for I/O.
 
 This is a **draft HTTP/1.1 framework**. Its runtime and router dependencies are
 pinned to compiler, router, and telemetry snapshots; it is not a published stable release.
@@ -38,6 +37,28 @@ curl -i --data-binary 'hello from Atto' "http://127.0.0.1:$PORT/echo"
 ```
 
 Stop the interactive example with Ctrl+C.
+
+## Package use
+
+Declare the local Spin checkout as a dependency in the consuming application's
+`.atto.pkg.toml`.
+
+```toml
+[dependencies]
+"@atto-lang.web.spin" = { path = "dependencies/spin" }
+```
+
+Import the public application and HTML namespaces through their declared exports.
+
+```atto
+import module spin from pkg "@atto-lang.web.spin/spin";
+import module spin_html from pkg "@atto-lang.web.spin/html";
+```
+
+The router and telemetry packages resolve through Spin's own declared path
+dependencies. Middleware implementations name `spin.Middleware`. The portable
+suite executes a separate package consumer with these imports and the actual
+HTML factory and builder API.
 
 ## Application model
 
@@ -87,7 +108,7 @@ Static, parameter, and wildcard matching, strict slash handling, HEAD fallback,
 OPTIONS, 404, 405, and Allow synthesis come from the router.
 
 `builder.use(hook)` registers supervisor middleware. The canonical `.atto`
-API accepts an owned implementation of `Middleware` from `src/spin.atto`.
+API accepts an owned implementation of `spin.Middleware` from the public Spin module.
 Each `handle(borrow! mut HttpExchange request): bool` call borrows the exchange
 exclusively for that invocation. Historical `.ores` callers use the
 `Fnc<bool(borrow HttpExchange)>` registration API.
@@ -147,7 +168,7 @@ successful native CI run. Record exact run/job/step evidence separately. [docs/V
 records local checks and CI activation requirements; [docs/BENCHMARK.md](docs/BENCHMARK.md) records the baseline.
 [docs/PROGRESS.md](docs/PROGRESS.md) tracks the fifteen implementation steps.
 
-The first backend is JDK HTTP/1.1. TLS termination, HTTP/2, WebSockets, multipart,
+The current verified Java JVM candidate uses JDK HTTP/1.1. TLS termination, HTTP/2, WebSockets, multipart,
 compression, JSON codecs, and signed cookies are outside this draft. Request
 limits and JVM-wide parser/connection defaults are described in the runtime's
 HTTP_SERVER.md; they must be configured before JDK HTTP server initialization
@@ -163,16 +184,13 @@ revisions, reproducible checks, and unsupported features.
 See [reusable request actors](docs/REUSABLE_ACTORS.md) for
 `http.handler("Worker").pooled(32)` and three-minute keep-alive load tests.
 
-## Repository ownership and migration (2026-11-08)
+## Repository ownership
 
-**AttoLang** is the current public language; this code is still maintained under `ores-truffle-oreslang/oreslang-spin` in the original Oreslang organization. Preserve working `.ores` files, repo naming and package/CLI compatibility until an independently tested change migrates them.
-
-- **Owns:** web framework/integration experiments for AttoLang and guest execution contracts.
-- **Not this repository:** production multi-tenant cloud management.
-- **Code ownership:** [atto-lang](https://github.com/atto-lang) is the destination for language semantics, core/std, compilers, developer tools, libraries and demos. [atto-co](https://github.com/atto-co) independently owns managed infrastructure, tenancy, identity, billing and production deployments. A separate `atto-*` repo is not by itself a verified Git transfer or equivalent source tree.
-- **Proposed migration, not authorization:** existing repository into `atto-lang/oreslang-spin` with original name, history and numeric GitHub ID; no first-wave direct move into `atto-co`. A later production product spinout requires its own approval.
-
-**Repository transfer playbook:** coordinate in [issue #26](https://github.com/ores-truffle-oreslang/.github/issues/26) and review [private migration draft #25](https://github.com/ores-truffle-oreslang/.github/pull/25). Capture stable numeric ID, exact head SHA/tree, PRs, releases, packages, GitHub Pages, dependencies, branch/ruleset protections, Actions runners, secrets, App/webhook grants and rollback plan. Require explicit source and target administrators plus independent security reviewer. Never export/mirror private sources as a shortcut. After an actual GitHub ownership transfer, verify unchanged ID/history/tree, re-bind security controls and run exact-head CI. A job with `steps=[]` or `steps=null` is `NOT_EXECUTED`, and host/reference results do not prove compiled AttoLang guest or production HTTP execution.
+Spin is maintained at [atto-lang/atto-spin](https://github.com/atto-lang/atto-spin).
+Use canonical `.atto` sources and the declared package dependencies for new
+applications. Historical `.ores` fixtures and earlier benchmark receipts remain
+available for compatibility and reproducibility. Managed production deployments
+and tenancy are owned by [atto-co](https://github.com/atto-co).
 
 ## Typed HTML rendering (experimental)
 
@@ -202,6 +220,6 @@ The adapter must execute the actual compiled guest in its own process (use `exec
 
 ### Current AttoLang source migration (candidate)
 
-Use plain arguments for readonly calls such as `builder.get(path, handler)` and `Html.h1(child)`. Use `mut request` for an exclusive call loan and `take! request` to hand ownership to the dispatcher. The canonical source still declares explicit loan contracts where the current compiler needs them across module and HTTP capability boundaries.
+Use `val` for a stable writable builder or claimed exchange and plain arguments for readonly call loans, such as `builder.get(path, handler)` and `Html.h1(child)`. Use `mut request` for an exclusive call loan and `take! request` to hand ownership to the dispatcher. The December 14 [local binding v2 amendment](https://github.com/atto-lang/atto-spec/blob/main/spec/27-implicit-const-and-const-mut.md) makes local `val` equivalent to `const mut`. The canonical source still declares explicit loan contracts where the current compiler needs them across module and HTTP capability boundaries.
 
 The rendering example (`examples/render.atto`) prints its loopback port at startup and serves the same escaped page at `/page?name=Alice` through an isolated actor and `/page/shared?name=Alice` through a shared-scheduled actor. Both use `susp receive`, claim their own exchange, and create a fresh page through the same imported renderer. Responses report the actor mode in `X-Actor-Mode`. The pinned Java compiler uses `define isoactor` for its executable isolated actor API.

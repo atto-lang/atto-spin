@@ -1,16 +1,18 @@
+namespace spin;
+
 import module http_routing from pkg "@atto-lang.http.routing/routing";
 import module spin_html from "./render/html";
 import module spin_http_text from "./http_text.atto";
 
-// A middleware value owns its configuration. The exchange is loaned only
-// to the synchronous method call, so it cannot be retained by the registry.
-define pub interface Middleware as
-  handle(borrow! mut HttpExchange exchange): bool;
-end
-
 // Spin performs routing in the supervisor. Handler actor code is registered
 // explicitly; mutable guest closures never cross the actor boundary.
-define module spin as
+define pub module spin as
+  // A middleware value owns its configuration. The exchange is loaned only
+  // to the synchronous method call, so it cannot be retained by the registry.
+  define pub interface Middleware as
+    handle(borrow! mut HttpExchange exchange): bool;
+  end
+
   // Framework-generated HTTP replies also own their exchange in a mailbox turn.
   define actor FrameworkResponse as
     susp receive(ActorMail<String> mail): void {
@@ -159,18 +161,18 @@ define module spin as
   end
 
   pub define class Builder as
-    val http_routing.RouterBuilder router;
+    val mut http_routing.RouterBuilder router;
     // A populated slot owns its registry until build() removes it.
-    val Array<Array<Binding>> binding_slot;
-    val Array<Array<Middleware>> middleware_slot;
+    val mut Array<Array<Binding>> binding_slot;
+    val mut Array<Array<Middleware>> middleware_slot;
     let bool built = false;
 
     pub constructor() {
       self.router = http_routing.builder();
-      let mut bindings = new Array<Array<Binding>>();
+      val bindings = new Array<Array<Binding>>();
       bindings.add(new Array<Binding>());
       self.binding_slot = bindings;
-      let mut middleware = new Array<Array<Middleware>>();
+      val middleware = new Array<Array<Middleware>>();
       middleware.add(new Array<Middleware>());
       self.middleware_slot = middleware;
     }
