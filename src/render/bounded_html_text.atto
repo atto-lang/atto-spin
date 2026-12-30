@@ -3,11 +3,11 @@ import module alloc_string from "atto.alloc/string";
 import module html_text_width_v1 from "atto.std/html_text_width_v1";
 
 define module bounded_html_text as
-  fnc copy_octet(borrow Array<int> bytes, int index) -> Option<int> {
+  fnc copy_octet(Array<int> bytes, int index) -> Option<int> {
     return bytes.get_copy(index);
   }
 
-  fnc emit_octet(borrow! mut Array<int> out, int octet): void {
+  fnc emit_octet(mut Array<int> out, int octet): void {
     if octet == 0 do
       out.add(239); out.add(191); out.add(189);
     elif octet == 38 do
@@ -44,7 +44,7 @@ define module bounded_html_text as
 
     // No suspension or exported mutable views. False leaves receiver intact.
     // Allocation failure propagates; cleanup is a backend obligation.
-    pub append_text(mut self, borrow! Array<int> input) -> bool {
+    pub append_text(mut self, Array<int> input) -> bool {
       val int old = self.bytes.size;
       val int limit = self.output_limit;
       val int budget = self.transient_budget;

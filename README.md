@@ -88,7 +88,7 @@ OPTIONS, 404, 405, and Allow synthesis come from the router.
 
 `builder.use(hook)` registers supervisor middleware. The canonical `.atto`
 API accepts an owned implementation of `Middleware` from `src/spin.atto`.
-Each `handle(borrow! mut HttpExchange request): bool` call borrows the exchange
+Each `handle(mut HttpExchange request): bool` call borrows the exchange
 exclusively for that invocation. Historical `.ores` callers use the
 `Fnc<bool(borrow HttpExchange)>` registration API.
 Hooks run in registration order after routing metadata/captures are attached,
@@ -202,6 +202,6 @@ The adapter must execute the actual compiled guest in its own process (use `exec
 
 ### Current AttoLang source migration (candidate)
 
-Use plain arguments for readonly calls such as `builder.get(path, handler)` and `Html.h1(child)`. Use `mut request` for an exclusive call loan and `take! request` to hand ownership to the dispatcher. The canonical source still declares explicit loan contracts where the current compiler needs them across module and HTTP capability boundaries.
+Use plain arguments for readonly calls such as `builder.get(path, handler)` and `Html.h1(child)`. Use `mut request` for an exclusive call loan and `take! request` to hand ownership to the dispatcher. In signatures, use a plain type for read-only access, `mut` to modify the referenced value, and `rebind` to reassign the local parameter. Keep `borrow!`, `take!`, `share!`, and `copy!` out of parameter declarations.
 
 The rendering example (`examples/render.atto`) prints its loopback port at startup and serves the same escaped page at `/page?name=Alice` through an isolated actor and `/page/shared?name=Alice` through a shared-scheduled actor. Both use `susp receive`, claim their own exchange, and create a fresh page through the same imported renderer. Responses report the actor mode in `X-Actor-Mode`. The pinned Java compiler uses `define isoactor` for its executable isolated actor API.
