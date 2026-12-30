@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Candidate only. Preserve the historical SOURCE_REF and its receipt.
+# Run the JVM guest from a clean pinned source checkout.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 compiler_tests=false
@@ -36,7 +36,7 @@ grep -Eq '^(openjdk|java) version "25([.+" ]|$)' <<< "$version" || exit 65
 maven_options=(-q -DskipTests)
 if "$compiler_tests"; then
   maven_options=(
-    -Dtest=SpinScalarPolicyGuestTest,AllocStringLinkedGuestTest,AuditCallReceiverLoanTest,TrapResultSemanticsTest,NativeHttpTest
+    -Dtest=FormalDirectedBorrowTest,AttoImportedModuleClassGuestTest,StdioLogAndSpreadTest,SpinScalarPolicyGuestTest,AllocStringLinkedGuestTest,AuditCallReceiverLoanTest,TrapResultSemanticsTest,NativeHttpTest
     -DfailIfNoTests=true
   )
 fi
@@ -50,6 +50,16 @@ from xml.etree import ElementTree
 
 reports = Path(sys.argv[1])
 suites = {
+    "FormalDirectedBorrowTest": (
+        7, {"anImplicitReadEndsBeforeTheFollowingTransfer", "mutIsNotACallSiteOperator",
+            "exclusiveLoanSpansLaterArgumentEvaluation", "cannotUpgradeAnIncomingReadLoan"}
+    ),
+    "AttoImportedModuleClassGuestTest": (
+        8, {"importedReadParametersPreserveOwnerAndInvalidateStaleCalls",
+            "importedArrayReaderAllowsRepeatUseButNeverReborrowsForAWriter",
+            "intrinsicStringChainsAndArrayReadsKeepTheirCopyProof"}
+    ),
+    "StdioLogAndSpreadTest": (1, {"consoleLogSeparatesValuesByPositionAndPreservesTheOwner"}),
     "SpinScalarPolicyGuestTest": (
         2, {"explicitRegistryPackagesOriginalSourceBytes", "allSharedPolicyFixturesExecuteWithActualImports"}
     ),

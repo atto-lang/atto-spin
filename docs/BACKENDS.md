@@ -1,7 +1,14 @@
 # Compiler backend compatibility
 
-The compiler snapshots are recorded in `SOURCE_REF` (Java) and
-`LLVM_SOURCE_REF` (LLVM). `BACKENDS.json` describes the tested boundary.
+## Current application replays
+
+The [native CI matrix](../.github/workflows/native-spin.yml) pins LLVM, Cranelift and .NET by commit and tree. [The replay](../scripts/replay-native-portable.sh) checks those sources, executes each guest and records receipts for one and four carriers. For Java, use `bash scripts/replay-spec-tip-java.sh --compiler-tests /absolute/path/to/atto-source.java` at the revision in `JAVA_SPEC_TIP_REF`. This runs the JVM guest. It makes no native-image claim.
+
+All four replays exercise the mixed handler that calls `spin.text(take! request, 200, body)`. Each must reject a loan to the consuming parameter, the obsolete argument qualifier and a second use after transfer. A successful compile alone does not establish application parity.
+
+## Legacy checker scope
+
+The older `BACKENDS.json` and `scripts/check-backend.py` describe the original launcher and the historical `LLVM_SOURCE_REF` rejection probes. Their LLVM, Cranelift and .NET entries do not describe the native CI matrix above.
 
 ## Java / Truffle
 
@@ -21,14 +28,11 @@ are ignored by the compiler repository. Rebuild after changing the compiler
 revision; source provenance alone cannot prove a previously built binary matches.
 The bundled launcher is the default; compiler overrides are trusted caller input.
 
-The pinned parser accepts `rt borrow`, not the `ft borrow` spelling shown in some
-newer runtime documentation. These packages use the executable parser contract.
-
 The native Oreslang semantic/integration suite passes at the pinned Java revision.
 This is JVM execution evidence; it does not certify Graal native-image builds,
 physical actor heap isolation, or LLVM runtime parity.
 
-## LLVM
+## Historical LLVM C++ checker
 
 **Package execution is unsupported at this pin.** The LLVM backend does not yet
 provide the import/runtime surface required by these libraries. An LLVM compiler
@@ -57,7 +61,7 @@ not a code-generation, ABI, networking, or actor-isolation test. Once imports an
 runtime APIs are implemented, replace these rejection probes with executable
 semantic tests before changing `execution` to `supported`.
 
-## Wasm, Cranelift and .NET
+## Historical Wasm, Cranelift and .NET entries
 
 These are distinct Oreslang source repositories, but **Spin HTTP package
 execution is unverified** on all three. Their presence in `BACKENDS.json`

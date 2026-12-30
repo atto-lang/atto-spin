@@ -15,7 +15,7 @@ pinned to compiler, router, and telemetry snapshots; it is not a published stabl
 
 ## Run the mixed actor example
 
-Check [native application CI](.github/workflows/native-spin.yml) for the three AOT adapters. The Java commands below require a compiler that supports both isolated actors and the imported application. The historical Java pin `752d1fcd` fails this requirement. Use a matching GraalVM JDK 25 and Maven from a clean Spin checkout. The server binds an available loopback port and prints its number.
+Check [native application CI](.github/workflows/native-spin.yml) for the three AOT adapters. The Java commands below use the pinned JVM compiler candidate. Use a matching GraalVM JDK 25 and Maven from a clean Spin checkout. The server binds an available loopback port and prints its number.
 
 ```sh
 git submodule update --init --recursive
@@ -52,7 +52,7 @@ Stop the interactive example with Ctrl+C.
 The last three example files target the current actor, timer, state, and unary
 reply contracts in [atto-spec](https://github.com/atto-lang/atto-spec). LLVM, Cranelift and .NET exercised all six profiles on Spin `6906d26`.
 The [native workflow](.github/workflows/native-spin.yml) reruns them for each change.
-The historical Java pin `752d1fcd` rejects the newer actor forms.
+The [Java workflow](.github/workflows/spec-tip-java.yml) exercises the same sources on the JVM.
 All request-specific data stays local to each
 receive. The serial and concurrent routes use one worker each, with monotonically
 increasing per-actor response sequence numbers and a guarded in-flight receive
@@ -202,8 +202,7 @@ bash scripts/ci-native.sh
 ORESLANG_COMPILER="$PWD/scripts/compiler.sh" python3 scripts/benchmark.py
 ```
 
-Tests require clean compiler and dependency checkouts at exact pins and execute native
-Oreslang, not a compiler test double.
+The Java tests execute the Atto guest on the JVM and require clean compiler and dependency checkouts at the pinned revisions.
 The launcher also rejects compiler revisions differing from `SOURCE_REF`, dirty
 compiler or dependency trees, modified/staged/untracked Spin application sources,
 any worktree or index substitution of the committed `SOURCE_REF` blob, and
