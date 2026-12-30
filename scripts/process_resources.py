@@ -33,8 +33,14 @@ def darwin_snapshot(pid):
                           for index, part in enumerate(reversed(elapsed.split(":"))))
         threads = subprocess.run(["ps", "-M", "-p", str(pid)], capture_output=True,
                                  text=True, check=True, timeout=3)
-        count = sum(1 for row in threads.stdout.splitlines()[1:]
-                    if len(row.split()) >= 2 and row.split()[1] == str(pid))
+        # macOS prints USER on the first thread row only. Continuation rows
+        # begin with a blank USER column, followed by the same process ID.
+        count = 0
+        for row in threads.stdout.splitlines()[1:]:
+            columns = row.split()
+            pid_column = 0 if row.startswith(" ") else 1
+            if len(columns) > pid_column and columns[pid_column] == str(pid):
+                count += 1
         if count < 1:
             return None
         return {"cpu_seconds": cpu_seconds, "rss_bytes": int(rss) * 1024,
