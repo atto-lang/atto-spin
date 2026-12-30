@@ -15,7 +15,7 @@ define actor SharedReply as
     val request_id_header = request.request_id;
     request.set_header("X-Request-Id", request_id_header);
     if count != 1 do request.abort(); self.end(); return; fi
-    val Future<void> response = spin.text(mut request, 200, "shared");
+    val Future<void> response = spin.text(take! request, 200, "shared");
     await response;
     self.end();
     return;
@@ -30,7 +30,7 @@ define isolated actor PrivateReply as
     request.set_header("X-Actor-Mode", "isolated");
     if request.operation_id eq "echo" do
       val body = await request.body_text();
-      val Future<void> response = spin.text(mut request, 200, body);
+      val Future<void> response = spin.text(take! request, 200, body);
       await response;
     elif request.operation_id eq "binary" do
       await request.start(200, "application/octet-stream");

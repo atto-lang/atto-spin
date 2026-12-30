@@ -35,7 +35,7 @@ import module spin from pkg "@atto-lang.web.spin/spin";
 import module spin_html from pkg "@atto-lang.web.spin/html";
 
 define class ConsumerHook implements spin.Middleware as
-  pub handle(borrow! mut HttpExchange request): bool { return true; }
+  pub handle(mut HttpExchange request): bool { return true; }
 end
 
 pub routine main(): void {

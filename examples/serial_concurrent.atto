@@ -27,7 +27,7 @@ define serial actor SerialEcho as
     request.set_header("X-Actor-Mode", "serial");
     request.set_header("X-Receive-Sequence", to_string(sequence));
     request.set_header("X-Receive-Peak", to_string(peak));
-    val Future<void> response = spin.text(mut request, 200, body);
+    val Future<void> response = spin.text(take! request, 200, body);
     await response;
     return;
   }
@@ -60,7 +60,7 @@ define actor ConcurrentEcho as
     request.set_header("X-Actor-Mode", "concurrent");
     request.set_header("X-Receive-Sequence", to_string(sequence));
     request.set_header("X-Receive-Peak", to_string(peak));
-    val Future<void> response = spin.text(mut request, 200, body);
+    val Future<void> response = spin.text(take! request, 200, body);
     await response;
     return;
   }

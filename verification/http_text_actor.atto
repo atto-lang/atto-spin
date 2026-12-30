@@ -10,7 +10,7 @@ define actor HttpTextEcho as
     self.handle_state(critical-write |s| -> {
       set s.requests <- s.requests + 1;
     });
-    val Future<void> response = spin_http_text.text(mut request, 200, body);
+    val Future<void> response = spin_http_text.text(take! request, 200, body);
     await response;
   }
 end

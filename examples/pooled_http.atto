@@ -28,7 +28,7 @@ define actor PooledEcho as
     request.set_header("X-Actor-Mode", "pooled");
     request.set_header("X-Worker", identity);
     request.set_header("X-Receive-Sequence", to_string(sequence));
-    val Future<void> response = spin.text(mut request, 200, body);
+    val Future<void> response = spin.text(take! request, 200, body);
     await response;
     return;
   }

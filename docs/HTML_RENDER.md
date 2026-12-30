@@ -35,7 +35,7 @@ val title = spin_html.Html.h1(spin_html.Html.text(request.query("name")));
 val page = spin_html.Html.document(
     spin_html.Html.html(spin_html.Html.body(title))
 );
-val Future<void> reply = spin.render_html(mut request, 200, page);
+val Future<void> reply = spin.render_html(take! request, 200, page);
 await reply;
 self.end();
 ```

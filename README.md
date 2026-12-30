@@ -175,9 +175,18 @@ schema validation and JSON decoding use the application's serialization library;
 contract_id is preserved for selecting it. No validation is implied merely by
 setting a contract ID.
 
-`spin.text`, `html`, `json`, and `redirect` return Future<void>. The JSON helper
-expects already serialized JSON. With current cross-file inference, annotate a
-helper's result before awaiting it, as the example does. Native respond/start/
+`spin.text`, `spin.html`, `spin.render_html`, `spin.json` and `spin.redirect`
+consume the claimed exchange. Finish reading the body and setting headers
+before transferring the request. Await the returned future for completion.
+The actor can no longer read the request or send another response.
+
+```atto
+val Future<void> response = spin.text(take! request, 200, body);
+await response;
+```
+
+Middleware borrows the exchange with `mut` so the dispatcher can continue
+after the hook returns. The JSON helper expects serialized JSON. Native respond/start/
 write/finish support UTF-8 responses; respond_bytes/read_chunk/write_bytes support
 binary bodies and streaming with bounded chunks and one pending I/O operation.
 The test app demonstrates CORS headers, auth, wildcard captures, binary echo,
