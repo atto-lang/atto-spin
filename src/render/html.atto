@@ -30,7 +30,7 @@ define module spin_html as
     pub static fnc fragment(Array<Html> children) -> Html {
       let String combined = "";
       for (const child of children) {
-        set combined <- combined + child.encoded;
+        set combined = combined + child.encoded;
       }
       let mut Html result = new Html("");
       result.encoded = combined;
