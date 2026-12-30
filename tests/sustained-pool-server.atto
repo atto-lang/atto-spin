@@ -14,7 +14,7 @@ define actor FreshShared as
     val request = http.claim(mail.value);
     request.set_header("X-Actor-Mode", "shared");
     val int checkpoint = self.checkpoint();
-    if checkpoint == 1 do
+    if checkpoint eq 1 do
       request.set_header("X-Work-Verified", "1");
     else
       request.set_header("X-Work-Verified", "0");
@@ -35,7 +35,7 @@ define actor ReusedShared as
     val request = http.claim(mail.value);
     request.set_header("X-Actor-Mode", "shared");
     val int checkpoint = self.checkpoint();
-    if checkpoint == 1 do
+    if checkpoint eq 1 do
       request.set_header("X-Work-Verified", "1");
     else
       request.set_header("X-Work-Verified", "0");
@@ -55,7 +55,7 @@ define isolated actor FreshIsolated as
     val request = http.claim(mail.value);
     request.set_header("X-Actor-Mode", "isolated");
     val int checkpoint = self.checkpoint();
-    if checkpoint == 1 do
+    if checkpoint eq 1 do
       request.set_header("X-Work-Verified", "1");
     else
       request.set_header("X-Work-Verified", "0");
@@ -76,7 +76,7 @@ define isolated actor ReusedIsolated as
     val request = http.claim(mail.value);
     request.set_header("X-Actor-Mode", "isolated");
     val int checkpoint = self.checkpoint();
-    if checkpoint == 1 do
+    if checkpoint eq 1 do
       request.set_header("X-Work-Verified", "1");
     else
       request.set_header("X-Work-Verified", "0");

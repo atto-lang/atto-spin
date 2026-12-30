@@ -7,25 +7,25 @@ pub routine main(): int {
   val Array<int> quote = Array.of(34);
   val Array<int> empty = new Array<int>();
   if !b.append_text(amp) do return 1; fi
-  if b.size() != 6 do return 2; fi
+  if b.size() neq 6 do return 2; fi
   if !b.append_text(lt) do return 3; fi
-  if b.size() != 10 do return 4; fi
+  if b.size() neq 10 do return 4; fi
   if b.append_text(quote) do return 5; fi
   if !b.append_text(empty) do return 6; fi
   val Array<int> expected = Array.of(65, 38, 97, 109, 112, 59, 38, 108, 116, 59);
-  if b.size() != expected.size do return 7; fi
+  if b.size() neq expected.size do return 7; fi
   for (let int i = 0; i < expected.size; set i++) {
-    if b.byte_copy(i) != expected.get_copy(i).unwrap() do return 8; fi
+    if b.byte_copy(i) neq expected.get_copy(i).unwrap() do return 8; fi
   }
-  if b.byte_copy(-1) != -1 || b.byte_copy(b.size()) != -1 do return 9; fi
+  if b.byte_copy(-1) neq -1 || b.byte_copy(b.size()) neq -1 do return 9; fi
 
   let mut unicode = new bounded_html_text.TextBuffer(12, 12);
   val Array<int> mixed = Array.of(0, 240, 159, 152, 128, 39);
   val Array<int> escaped = Array.of(239, 191, 189, 240, 159, 152, 128, 38, 35, 51, 57, 59);
   if !unicode.append_text(mixed) do return 10; fi
-  if unicode.size() != escaped.size do return 11; fi
+  if unicode.size() neq escaped.size do return 11; fi
   for (let int i = 0; i < escaped.size; set i++) {
-    if unicode.byte_copy(i) != escaped.get_copy(i).unwrap() do return 12; fi
+    if unicode.byte_copy(i) neq escaped.get_copy(i).unwrap() do return 12; fi
   }
 
   let mut reject = new bounded_html_text.TextBuffer(32, 64);
@@ -38,9 +38,9 @@ pub routine main(): int {
   if reject.append_text(truncated) do return 15; fi
   if reject.append_text(overlong) do return 16; fi
   if reject.append_text(invalid) do return 17; fi
-  if reject.size() != 6 || reject.byte_copy(0) != 65 || reject.byte_copy(5) != 59 do return 18; fi
+  if reject.size() neq 6 || reject.byte_copy(0) neq 65 || reject.byte_copy(5) neq 59 do return 18; fi
   let mut no_fit = new bounded_html_text.TextBuffer(4, 10);
-  if no_fit.append_text(quote) || no_fit.size() != 0 do return 19; fi
+  if no_fit.append_text(quote) || no_fit.size() neq 0 do return 19; fi
   let mut bad_config = new bounded_html_text.TextBuffer(-1, 0);
   if bad_config.append_text(empty) do return 20; fi
   // The first two widths fit, but the third would exceed the output limit.
@@ -50,31 +50,31 @@ pub routine main(): int {
   if !output_bound.append_text(amp) do return 21; fi
   if output_bound.append_text(late_overflow) do return 22; fi
   val Array<int> amp_escaped = Array.of(65, 38, 97, 109, 112, 59);
-  if output_bound.size() != amp_escaped.size do return 23; fi
+  if output_bound.size() neq amp_escaped.size do return 23; fi
   for (let int i = 0; i < amp_escaped.size; set i++) {
-    if output_bound.byte_copy(i) != amp_escaped.get_copy(i).unwrap() do return 24; fi
+    if output_bound.byte_copy(i) neq amp_escaped.get_copy(i).unwrap() do return 24; fi
   }
   // The identical rejection must hold for a transient-only budget limit.
   let mut transient_bound = new bounded_html_text.TextBuffer(100, 19);
   if !transient_bound.append_text(amp) do return 25; fi
   if transient_bound.append_text(late_overflow) do return 26; fi
-  if transient_bound.size() != amp_escaped.size do return 27; fi
+  if transient_bound.size() neq amp_escaped.size do return 27; fi
   for (let int i = 0; i < amp_escaped.size; set i++) {
-    if transient_bound.byte_copy(i) != amp_escaped.get_copy(i).unwrap() do return 28; fi
+    if transient_bound.byte_copy(i) neq amp_escaped.get_copy(i).unwrap() do return 28; fi
   }
   // Exact boundary: one plain byte plus the six-octet quote fits seven slots.
   val Array<int> exact = Array.of(65, 34);
   if !output_bound.append_text(exact) || !transient_bound.append_text(exact) do return 29; fi
   val Array<int> full = Array.of(65, 38, 97, 109, 112, 59, 65, 38, 113, 117, 111, 116, 59);
-  if output_bound.size() != full.size || transient_bound.size() != full.size do return 30; fi
+  if output_bound.size() neq full.size || transient_bound.size() neq full.size do return 30; fi
   for (let int i = 0; i < full.size; set i++) {
-    if output_bound.byte_copy(i) != full.get_copy(i).unwrap() || transient_bound.byte_copy(i) != full.get_copy(i).unwrap() do return 31; fi
+    if output_bound.byte_copy(i) neq full.get_copy(i).unwrap() || transient_bound.byte_copy(i) neq full.get_copy(i).unwrap() do return 31; fi
   }
   // Remaining escaped character not covered by the earlier positive cases.
   let mut greater = new bounded_html_text.TextBuffer(4, 4);
   val Array<int> gt = Array.of(62);
-  if !greater.append_text(gt) || greater.size() != 4 do return 32; fi
-  if greater.byte_copy(0) != 38 || greater.byte_copy(1) != 103 || greater.byte_copy(2) != 116 || greater.byte_copy(3) != 59 do return 33; fi
+  if !greater.append_text(gt) || greater.size() neq 4 do return 32; fi
+  if greater.byte_copy(0) neq 38 || greater.byte_copy(1) neq 103 || greater.byte_copy(2) neq 116 || greater.byte_copy(3) neq 59 do return 33; fi
   stdio.println("BOUNDED_HTML_TEXT_GUEST_PASS");
   return 0;
 }

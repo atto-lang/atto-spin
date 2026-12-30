@@ -3,35 +3,35 @@ import namespace budget_growth_v2 from core.budget_growth_v2;
 
 // Bounded routines preserve first failing assertion and original call order.
 fnc check_part_2(): int {
-  if budget_growth_v2.plan(8, 8, 25, 32, 40) != -1 do return 17; fi
-  if budget_growth_v2.plan(9, 9, 0, 32, 17) != 9 do return 18; fi
-  if budget_growth_v2.plan(9, 16, 0, 32, 24) != 16 do return 19; fi
-  if budget_growth_v2.plan(4611686018427387903, 4611686018427387903, 1, 9223372036854775807, 9223372036854775807) != 4611686018427387904 do return 20; fi
-  if budget_growth_v2.plan(4611686018427387904, 4611686018427387904, 1, 9223372036854775807, 9223372036854775807) != -1 do return 21; fi
-  if budget_growth_v2.plan(9223372036854775807, 9223372036854775807, 0, 9223372036854775807, 9223372036854775807) != 9223372036854775807 do return 22; fi
+  if budget_growth_v2.plan(8, 8, 25, 32, 40) neq -1 do return 17; fi
+  if budget_growth_v2.plan(9, 9, 0, 32, 17) neq 9 do return 18; fi
+  if budget_growth_v2.plan(9, 16, 0, 32, 24) neq 16 do return 19; fi
+  if budget_growth_v2.plan(4611686018427387903, 4611686018427387903, 1, 9223372036854775807, 9223372036854775807) neq 4611686018427387904 do return 20; fi
+  if budget_growth_v2.plan(4611686018427387904, 4611686018427387904, 1, 9223372036854775807, 9223372036854775807) neq -1 do return 21; fi
+  if budget_growth_v2.plan(9223372036854775807, 9223372036854775807, 0, 9223372036854775807, 9223372036854775807) neq 9223372036854775807 do return 22; fi
   return 0;
 }
 
 fnc check_part_1(): int {
-  if budget_growth_v2.plan(8, 8, 1, 12, 24) != 12 do return 9; fi
-  if budget_growth_v2.plan(8, 8, 1, 16, 24) != 16 do return 10; fi
-  if budget_growth_v2.plan(8, 8, 0, 32, 20) != 8 do return 11; fi
-  if budget_growth_v2.plan(8, 8, 4, 32, 20) != 12 do return 12; fi
-  if budget_growth_v2.plan(8, 8, 5, 32, 20) != -1 do return 13; fi
-  if budget_growth_v2.plan(8, 8, 8, 32, 40) != 16 do return 14; fi
-  if budget_growth_v2.plan(8, 8, 9, 32, 40) != 17 do return 15; fi
-  if budget_growth_v2.plan(8, 8, 24, 32, 40) != 32 do return 16; fi
+  if budget_growth_v2.plan(8, 8, 1, 12, 24) neq 12 do return 9; fi
+  if budget_growth_v2.plan(8, 8, 1, 16, 24) neq 16 do return 10; fi
+  if budget_growth_v2.plan(8, 8, 0, 32, 20) neq 8 do return 11; fi
+  if budget_growth_v2.plan(8, 8, 4, 32, 20) neq 12 do return 12; fi
+  if budget_growth_v2.plan(8, 8, 5, 32, 20) neq -1 do return 13; fi
+  if budget_growth_v2.plan(8, 8, 8, 32, 40) neq 16 do return 14; fi
+  if budget_growth_v2.plan(8, 8, 9, 32, 40) neq 17 do return 15; fi
+  if budget_growth_v2.plan(8, 8, 24, 32, 40) neq 32 do return 16; fi
   return check_part_2();
 }
 
 pub fnc main(): int {
-  if budget_growth_v2.plan(8, 8, 1, 32, 16) != -1 do return 1; fi
-  if budget_growth_v2.plan(8, 8, 1, 32, 17) != 9 do return 2; fi
-  if budget_growth_v2.plan(8, 8, 1, 32, 18) != 10 do return 3; fi
-  if budget_growth_v2.plan(8, 8, 1, 32, 23) != 15 do return 4; fi
-  if budget_growth_v2.plan(8, 8, 1, 32, 24) != 16 do return 5; fi
-  if budget_growth_v2.plan(8, 8, 1, 32, 25) != 16 do return 6; fi
-  if budget_growth_v2.plan(8, 8, 1, 8, 24) != -1 do return 7; fi
-  if budget_growth_v2.plan(8, 8, 1, 9, 24) != 9 do return 8; fi
+  if budget_growth_v2.plan(8, 8, 1, 32, 16) neq -1 do return 1; fi
+  if budget_growth_v2.plan(8, 8, 1, 32, 17) neq 9 do return 2; fi
+  if budget_growth_v2.plan(8, 8, 1, 32, 18) neq 10 do return 3; fi
+  if budget_growth_v2.plan(8, 8, 1, 32, 23) neq 15 do return 4; fi
+  if budget_growth_v2.plan(8, 8, 1, 32, 24) neq 16 do return 5; fi
+  if budget_growth_v2.plan(8, 8, 1, 32, 25) neq 16 do return 6; fi
+  if budget_growth_v2.plan(8, 8, 1, 8, 24) neq -1 do return 7; fi
+  if budget_growth_v2.plan(8, 8, 1, 9, 24) neq 9 do return 8; fi
   return check_part_1();
 }
