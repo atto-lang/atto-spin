@@ -88,7 +88,7 @@ define module spin as
       return;
     }
 
-    pub dispatch(self, mut HttpExchange exchange) -> void {
+    pub dispatch(mut HttpExchange exchange) -> void {
       try {
         val Array<String> segments = new Array<String>();
         for (let int i = 0; i < exchange.path_size; i++) {
@@ -175,13 +175,13 @@ define module spin as
       self.middleware_slot = middleware;
     }
 
-    pub use(mut self, Middleware hook) -> Result<bool, String> {
+    pub use(Middleware hook) -> Result<bool, String> {
       if self.built do return Err("builder already consumed"); fi
       self.middleware_slot.get(0).add(hook);
       return Ok(true);
     }
 
-    pub route(mut self, String method, http_routing.PathPattern path, HttpHandler handler,
+    pub route(String method, http_routing.PathPattern path, HttpHandler handler,
               int pipeline, int contract_id, String operation) -> Result<bool, String> {
       if self.built do return Err("builder already consumed"); fi
       val result = self.router.route(method, path, self.binding_slot.get(0).size, pipeline, contract_id, operation);
@@ -189,10 +189,10 @@ define module spin as
       self.binding_slot.get(0).add(new Binding(handler, path.copy(), pipeline, contract_id));
       return Ok(true);
     }
-    pub get(mut self, http_routing.PathPattern path, HttpHandler handler) -> Result<bool, String> {
+    pub get(http_routing.PathPattern path, HttpHandler handler) -> Result<bool, String> {
       return self.route("GET", path, handler, -1, -1, "");
     }
-    pub post(mut self, http_routing.PathPattern path, HttpHandler handler) -> Result<bool, String> {
+    pub post(http_routing.PathPattern path, HttpHandler handler) -> Result<bool, String> {
       return self.route("POST", path, handler, -1, -1, "");
     }
     pub build(mut self) -> Result<Application, String> {
