@@ -1,0 +1,30 @@
+import module spin from "../src/spin.atto";
+import module http_routing from pkg "@atto-lang.http.routing/routing";
+
+// A unary request returns one owned response. The transport publishes it only
+// after the receive succeeds; the handler cannot claim or respond twice.
+define unary http actor UnaryEcho receives HttpRequest sends HttpResponse as
+  susp receive(ActorMail<HttpRequest> mail): HttpResponse {
+    val body = await mail.value.body_text();
+    return http.response(200, "text/plain; charset=utf-8", body);
+  }
+end
+
+pub susp fnc main(): void {
+  val builder = spin.builder();
+  val path = http_routing.path("/unary", Array.of(http_routing.literal("unary")));
+  builder.post(path, http.handler("UnaryEcho")).unwrap();
+  val app = builder.build().unwrap();
+  val server = http.listen("127.0.0.1", 0, 128, 1048576, 30000);
+  stdio.println(server.port);
+  loop {
+    val request = await server.accept();
+    if request.target == "/__stop" do
+      await request.respond(200, "text/plain", "stop");
+      break;
+    fi
+    app.dispatch(take! request);
+  }
+  await server.shutdown(1000);
+  return;
+}

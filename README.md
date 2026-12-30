@@ -38,6 +38,37 @@ curl -i --data-binary 'hello from Atto' "http://127.0.0.1:$PORT/echo"
 
 Stop the interactive example with Ctrl+C.
 
+## Actor profiles
+
+| Example | Profile | Route and behavior |
+| --- | --- | --- |
+| [mixed.atto](examples/mixed.atto) | Shared | `GET /hello`, fresh actor per request on the shared scheduler |
+| [mixed.atto](examples/mixed.atto) | Isolated | `POST /echo`, exact body echo in an isolated execution domain |
+| [serial_concurrent.atto](examples/serial_concurrent.atto) | Serial | `POST /serial`, one live receive across suspension |
+| [serial_concurrent.atto](examples/serial_concurrent.atto) | Concurrent | `POST /concurrent`, overlapping live receives in one ordinary actor |
+| [unary_http.atto](examples/unary_http.atto) | Unary HTTP | `POST /unary`, returns a typed owned `HttpResponse` |
+| [pooled_http.atto](examples/pooled_http.atto) | Pooled | `POST /pooled`, reuse up to four workers with independent guarded state |
+
+The last three example files target the current actor, timer, state, and unary
+reply contracts in [atto-spec](https://github.com/atto-lang/atto-spec). Backend
+guest verification is pending. All request-specific data stays local to each
+receive. The serial and concurrent routes use one worker each, with monotonically
+increasing per-actor response sequence numbers and a guarded in-flight receive
+counter. A concurrent peak greater than one establishes simultaneous logical
+invocations even on one physical carrier.
+
+With an admitted server compiler adapter:
+
+```sh
+bash tests/mixed-http.sh
+bash tests/actor-profiles-http.sh
+```
+
+The second test checks UTF-8 body echo, one-live-receive serial behavior,
+same-incarnation reentrancy, typed unary response, four-worker bounded reuse and
+graceful server shutdown. It must pass on actual compiled application sources
+before these profiles earn backend verification.
+
 ## Package use
 
 Declare the local Spin checkout as a dependency in the consuming application's
