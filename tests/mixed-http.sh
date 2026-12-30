@@ -3,7 +3,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${ORESLANG_COMPILER:?server adapter required}"
 tmp=$(mktemp -d)
-"$ORESLANG_COMPILER" --platform=server --allow-net=127.0.0.1:8080 examples/mixed.atto >"$tmp/out" 2>"$tmp/err" &
+: >"$tmp/out"
+"$ORESLANG_COMPILER" --platform=server --allow-net=127.0.0.1:0 examples/mixed.atto >"$tmp/out" 2>"$tmp/err" &
 guest=$!
 cleanup() {
   local status=$?
@@ -13,12 +14,13 @@ cleanup() {
   rm -rf "$tmp"
 }
 trap cleanup EXIT
+port=
 for ((i=0;i<300;i++)); do
   kill -0 "$guest"
-  grep -qx '8080' "$tmp/out" && break
+  if read -r port <"$tmp/out"; then break; fi
   sleep 0.1
 done
-grep -qx '8080' "$tmp/out"
+[[ $port =~ ^[1-9][0-9]{0,4}$ ]] && ((port <= 65535))
 request() {
   local i=$1 mode=shared path=hello
   local -a args=()
@@ -32,7 +34,7 @@ request() {
   fi
   local code
   code=$(curl -q --noproxy '*' -sS --max-time 10 -D "$tmp/$i.headers" -o "$tmp/$i.body" \
-    -w '%{http_code}' ${args[@]+"${args[@]}"} "http://127.0.0.1:8080/$path")
+    -w '%{http_code}' ${args[@]+"${args[@]}"} "http://127.0.0.1:$port/$path")
   [[ $code == 200 ]]
   tr -d '\r' <"$tmp/$i.headers" | grep -ix "X-Actor-Mode: $mode" >/dev/null
   cmp "$tmp/$i.expected" "$tmp/$i.body"

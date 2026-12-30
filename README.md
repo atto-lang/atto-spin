@@ -16,7 +16,7 @@ pinned to tested compiler/router snapshots; it is not a published stable release
 
 ## Run the mixed actor example
 
-Use JDK 25 and Maven. Run from a clean Spin checkout with port 8080 available.
+Use JDK 25 and Maven. Run from a clean Spin checkout. The server binds an available loopback port and prints its number.
 
 ```sh
 git submodule update --init --recursive
@@ -27,14 +27,14 @@ git -C "$SPIN_JAVA_CHECKOUT" checkout --detach "$SPIN_JAVA_SHA"
 (cd "$SPIN_JAVA_CHECKOUT" && mvn -q -DskipTests clean package dependency:build-classpath -Dmdep.outputFile=target/classpath.txt)
 export ORESLANG_COMPILER="$PWD/scripts/adapters/java-candidate.sh"
 bash tests/mixed-http.sh
-"$ORESLANG_COMPILER" --platform=server --allow-net=127.0.0.1:8080 examples/mixed.atto
+"$ORESLANG_COMPILER" --platform=server --allow-net=127.0.0.1:0 examples/mixed.atto
 ```
 
-The test starts and stops its own guest. The final command leaves the example running. In another terminal run these requests and check the X-Actor-Mode header.
+The test starts and stops its own guest. The final command leaves the example running. In another terminal set `PORT` to the number printed by the example, run these requests and check the `X-Actor-Mode` header.
 
 ```sh
-curl -i http://127.0.0.1:8080/hello
-curl -i --data-binary 'hello from Atto' http://127.0.0.1:8080/echo
+curl -i "http://127.0.0.1:$PORT/hello"
+curl -i --data-binary 'hello from Atto' "http://127.0.0.1:$PORT/echo"
 ```
 
 Stop the interactive example with Ctrl+C.
@@ -45,12 +45,12 @@ See [examples/mixed.atto](examples/mixed.atto) for the current application.
 
 The central registration/dispatch API is:
 
-```ores
+```atto
 val builder = spin.builder();
 val path = http_routing.path("/hello", arr[http_routing.literal("hello")]);
-builder.get(rt borrow path, http.handler("SharedHello")).unwrap();
+builder.get(path, http.handler("SharedHello")).unwrap();
 val app = builder.build().unwrap();
-val server = http.listen("127.0.0.1", 8080, 128, 1048576, 30000);
+val server = http.listen("127.0.0.1", 0, 128, 1048576, 30000);
 loop {
   val request = await server.accept();
   app.dispatch(take! request);
@@ -62,9 +62,9 @@ execution. The declaration determines the route's execution policy. Factories
 reference immutable actor code, not application closures. The actor receives a
 single-use token as `ActorMail<String>` and claims its exchange:
 
-```ores
+```atto
 define isoactor Hello as
-  receive(ActorMail<String> mail): void {
+  susp receive(ActorMail<String> mail): void {
     val request = http.claim(mail.value);
     await request.respond(200, "text/plain", "hello");
     self.end();
@@ -81,7 +81,7 @@ See [docs/OWNERSHIP.md](docs/OWNERSHIP.md) for exact guarantees.
 
 ## Routes, middleware, and extraction
 
-`builder.route(method, rt borrow path, handler, pipeline_id, contract_id, operation_id)`
+`builder.route(method, path, handler, pipeline_id, contract_id, operation_id)`
 accepts any method supported by the router; `get` and `post` are conveniences.
 Static, parameter, and wildcard matching, strict slash handling, HEAD fallback,
 OPTIONS, 404, 405, and Allow synthesis come from the router.

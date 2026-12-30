@@ -31,7 +31,7 @@ pub susp fnc main(): void {
   builder.get(hello, http.handler("SharedHello")).unwrap();
   builder.post(echo, http.handler("IsolatedEcho")).unwrap();
   val app = builder.build().unwrap();
-  val server = http.listen("127.0.0.1", 8080, 128, 1048576, 30000);
+  val server = http.listen("127.0.0.1", 0, 128, 1048576, 30000);
   stdio.println(server.port);
   loop {
     val request = await server.accept();
