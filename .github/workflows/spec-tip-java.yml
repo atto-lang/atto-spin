@@ -5,6 +5,8 @@ on:
       - 'JAVA_SPEC_TIP_REF'
       - 'SPEC_TIP_REF'
       - '.gitmodules'
+      - '.atto.pkg.toml'
+      - 'verification/**'
       - 'dependencies/**'
       - 'src/**'
       - 'examples/**'
@@ -30,6 +32,7 @@ jobs:
         run: |
           set -euo pipefail
           bash scripts/verify_ci_checkout_head.sh
+          perl scripts/check-signatures.pl
           for pinfile in JAVA_SPEC_TIP_REF SPEC_TIP_REF; do
             pin="$(git show "HEAD:$pinfile")"
             [[ "$pin" =~ ^[0-9a-f]{40}$ ]]

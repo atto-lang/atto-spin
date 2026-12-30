@@ -33,6 +33,7 @@ verify_checkout "$compiler_dir" "$compiler_sha"
 adapter_hash="$(git hash-object -- "$adapter")"
 printf 'BACKEND=%s\nSPIN_HEAD=%s\nCOMPILER_HEAD=%s\nADAPTER_GIT_BLOB=%s\n' "$backend" "$spin_sha" "$compiler_sha" "$adapter_hash"
 cd "$root"
+perl scripts/check-signatures.pl
 inventory="$(mktemp)"
 trap 'rm -f "$inventory"' EXIT
 git ls-files -z -- '*.atto' > "$inventory"
