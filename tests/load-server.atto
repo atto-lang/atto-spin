@@ -25,8 +25,8 @@ end
 
 pub susp fnc main(): void {
   val builder = spin.builder();
-  val shared = http_routing.path("/shared", arr[http_routing.literal("shared")]);
-  val isolated = http_routing.path("/isolated", arr[http_routing.literal("isolated")]);
+  val shared = http_routing.path("/shared", Array.of(http_routing.literal("shared")));
+  val isolated = http_routing.path("/isolated", Array.of(http_routing.literal("isolated")));
   builder.get(shared, http.handler("SharedLoad")).unwrap();
   builder.get(isolated, http.handler("IsolatedLoad")).unwrap();
   val app = builder.build().unwrap();

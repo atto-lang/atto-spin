@@ -88,10 +88,10 @@ end
 
 pub susp fnc main(): void {
   val builder = spin.builder();
-  val freshShared = http_routing.path("/fresh/shared", arr[http_routing.literal("fresh"), http_routing.literal("shared")]);
-  val pooledShared = http_routing.path("/pooled/shared", arr[http_routing.literal("pooled"), http_routing.literal("shared")]);
-  val freshIsolated = http_routing.path("/fresh/isolated", arr[http_routing.literal("fresh"), http_routing.literal("isolated")]);
-  val pooledIsolated = http_routing.path("/pooled/isolated", arr[http_routing.literal("pooled"), http_routing.literal("isolated")]);
+  val freshShared = http_routing.path("/fresh/shared", Array.of(http_routing.literal("fresh"), http_routing.literal("shared")));
+  val pooledShared = http_routing.path("/pooled/shared", Array.of(http_routing.literal("pooled"), http_routing.literal("shared")));
+  val freshIsolated = http_routing.path("/fresh/isolated", Array.of(http_routing.literal("fresh"), http_routing.literal("isolated")));
+  val pooledIsolated = http_routing.path("/pooled/isolated", Array.of(http_routing.literal("pooled"), http_routing.literal("isolated")));
   // Handlers are transferred into the application's sole ownership.
   // The application exposes read-only counters by registration index afterward.
   builder.get(freshShared, http.handler("FreshShared")).unwrap();

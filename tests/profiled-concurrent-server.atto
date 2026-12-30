@@ -106,8 +106,8 @@ end
 
 pub susp fnc main() -> void {
   val builder = spin.builder();
-  val shared = http_routing.path("/shared", arr[http_routing.literal("shared")]);
-  val isolated = http_routing.path("/isolated", arr[http_routing.literal("isolated")]);
+  val shared = http_routing.path("/shared", Array.of(http_routing.literal("shared")));
+  val isolated = http_routing.path("/isolated", Array.of(http_routing.literal("isolated")));
   val shared_handler = http.handler("SharedLoad").pooled(32);
   val isolated_handler = http.handler("IsolatedLoad").pooled(32);
   val shared_registration = builder.get(shared, shared_handler);

@@ -31,8 +31,8 @@ end
 
 pub susp fnc main(): void {
   val builder = spin.builder();
-  val home = http_routing.path("/page", arr[http_routing.literal("page")]);
-  val shared = http_routing.path("/page/shared", arr[http_routing.literal("page"), http_routing.literal("shared")]);
+  val home = http_routing.path("/page", Array.of(http_routing.literal("page")));
+  val shared = http_routing.path("/page/shared", Array.of(http_routing.literal("page"), http_routing.literal("shared")));
   builder.get(home, http.handler("HomePage")).unwrap();
   builder.get(shared, http.handler("SharedHomePage")).unwrap();
   val app = builder.build().unwrap();

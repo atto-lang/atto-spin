@@ -33,10 +33,10 @@ pub fnc main(): void {
   val heading = spin_html.Html.h1(heading_text);
   val paragraph_text = spin_html.Html.text("safe");
   val paragraph = spin_html.Html.p(paragraph_text);
-  val content_fragment = spin_html.Html.fragment(arr[heading, paragraph]);
+  val content_fragment = spin_html.Html.fragment(Array.of(heading, paragraph));
   val main_node = spin_html.Html.main(content_fragment);
   val body = spin_html.Html.body(main_node);
-  val root_fragment = spin_html.Html.fragment(arr[title, body]);
+  val root_fragment = spin_html.Html.fragment(Array.of(title, body));
   val root = spin_html.Html.html(root_fragment);
   val page = spin_html.Html.document(root);
   if page.markup() != "<!doctype html><html><head><title>X &amp; Y</title></head><body><main><h1>Hello &lt;world&gt;</h1><p>safe</p></main></body></html>" do

@@ -26,8 +26,8 @@ end
 
 pub susp fnc main(): void {
   val builder = spin.builder();
-  val hello = http_routing.path("/hello", arr[http_routing.literal("hello")]);
-  val echo = http_routing.path("/echo", arr[http_routing.literal("echo")]);
+  val hello = http_routing.path("/hello", Array.of(http_routing.literal("hello")));
+  val echo = http_routing.path("/echo", Array.of(http_routing.literal("echo")));
   builder.get(hello, http.handler("SharedHello")).unwrap();
   builder.post(echo, http.handler("IsolatedEcho")).unwrap();
   val app = builder.build().unwrap();
