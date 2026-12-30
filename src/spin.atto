@@ -10,7 +10,7 @@ define pub module spin as
   // A middleware value owns its configuration. The exchange is loaned only
   // to the synchronous method call, so it cannot be retained by the registry.
   define pub interface Middleware as
-    handle(borrow! mut HttpExchange exchange): bool;
+    handle(mut HttpExchange exchange): bool;
   end
 
   // Framework-generated HTTP replies also own their exchange in a mailbox turn.
@@ -37,11 +37,11 @@ define pub module spin as
       self.pipeline = pipeline;
       self.contract_id = contract_id;
     }
-    pub dispatch(borrow! mut HttpExchange exchange): void {
+    pub dispatch(mut HttpExchange exchange): void {
       self.handler.dispatch(exchange);
       return;
     }
-    pub prepare(borrow! mut HttpExchange exchange): void {
+    pub prepare(mut HttpExchange exchange): void {
       val int count = self.pattern.size();
       for (let int i = 0; i < count; set i++) {
         val segment = self.pattern.segment_at(i);
@@ -86,13 +86,13 @@ define pub module spin as
       return self.bindings.get(binding_index).reused();
     }
 
-    framework_reply(borrow! mut HttpExchange exchange, String operation): void {
+    framework_reply(mut HttpExchange exchange, String operation): void {
       exchange.set_route(operation, -1, -1);
       self.framework_response.dispatch(exchange);
       return;
     }
 
-    pub dispatch(self, take! HttpExchange mut exchange) -> void {
+    pub dispatch(take! HttpExchange mut exchange) -> void {
       try {
         val Array<String> segments = new Array<String>();
         for (let int i = 0; i < exchange.path_size; set i++) {
@@ -186,7 +186,7 @@ define pub module spin as
       return Ok(true);
     }
 
-    pub route(mut self, String method, borrow! http_routing.PathPattern path, take! HttpHandler handler,
+    pub route(mut self, String method, http_routing.PathPattern path, take! HttpHandler handler,
               int pipeline, int contract_id, String operation) -> Result<bool, String> {
       if self.built do return Err("builder already consumed"); fi
       val int binding_index = self.binding_slot[0].size;
@@ -196,10 +196,10 @@ define pub module spin as
       bindings.add(new Binding(take! handler, path.copy(), pipeline, contract_id));
       return Ok(true);
     }
-    pub get(mut self, borrow! http_routing.PathPattern path, take! HttpHandler handler) -> Result<bool, String> {
+    pub get(mut self, http_routing.PathPattern path, take! HttpHandler handler) -> Result<bool, String> {
       return self.route("GET", path, take! handler, -1, -1, "");
     }
-    pub post(mut self, borrow! http_routing.PathPattern path, take! HttpHandler handler) -> Result<bool, String> {
+    pub post(mut self, http_routing.PathPattern path, take! HttpHandler handler) -> Result<bool, String> {
       return self.route("POST", path, take! handler, -1, -1, "");
     }
     pub build(mut self) -> Result<Application, String> {
@@ -212,38 +212,38 @@ define pub module spin as
     }
   end
 
-  pub fnc require_param(borrow! HttpExchange request, String name) -> Result<String, String> {
+  pub fnc require_param(HttpExchange request, String name) -> Result<String, String> {
     if request.param_size(name) != 1 do return Err("expected one path parameter: " + name); fi
     val String value = request.param(name);
     return value eq "" ? Err("empty path parameter: " + name) : Ok(value);
   }
-  pub fnc require_query(borrow! HttpExchange request, String name) -> Result<String, String> {
+  pub fnc require_query(HttpExchange request, String name) -> Result<String, String> {
     val String value = request.query(name);
     return value eq "" ? Err("missing or empty query parameter: " + name) : Ok(value);
   }
-  pub fnc require_header(borrow! HttpExchange request, String name) -> Result<String, String> {
+  pub fnc require_header(HttpExchange request, String name) -> Result<String, String> {
     val String value = request.header(name);
     return value eq "" ? Err("missing or empty header: " + name) : Ok(value);
   }
 
   pub fnc builder() -> Builder { return new Builder(); }
-  pub fnc text(borrow! mut HttpExchange exchange, int status, String body) -> Future<void> {
+  pub fnc text(mut HttpExchange exchange, int status, String body) -> Future<void> {
     return spin_http_text.text(mut exchange, status, body);
   }
-  pub fnc html(borrow! mut HttpExchange exchange, int status, String body) -> Future<void> {
+  pub fnc html(mut HttpExchange exchange, int status, String body) -> Future<void> {
     return exchange.respond(status, "text/html; charset=utf-8", body);
   }
   // Escape untrusted text using fixed-tag native Html nodes; response stays
   // actor-owned and single-use, never a separate writer.
-  pub fnc render_html(borrow! mut HttpExchange exchange, int status, borrow! spin_html.Html page) -> Future<void> {
+  pub fnc render_html(mut HttpExchange exchange, int status, spin_html.Html page) -> Future<void> {
     exchange.set_header("X-Content-Type-Options", "nosniff");
     return exchange.respond(status, "text/html; charset=utf-8", page.markup());
   }
   // Serialized JSON comes from the application's chosen serialization library.
-  pub fnc json(borrow! mut HttpExchange exchange, int status, String body) -> Future<void> {
+  pub fnc json(mut HttpExchange exchange, int status, String body) -> Future<void> {
     return exchange.respond(status, "application/json", body);
   }
-  pub fnc redirect(borrow! mut HttpExchange exchange, String location) -> Future<void> {
+  pub fnc redirect(mut HttpExchange exchange, String location) -> Future<void> {
     exchange.set_header("Location", location);
     return exchange.respond(303, "text/plain; charset=utf-8", "");
   }

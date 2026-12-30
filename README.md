@@ -15,7 +15,7 @@ pinned to compiler, router, and telemetry snapshots; it is not a published stabl
 
 ## Run the mixed actor example
 
-Use JDK 25 and Maven. Run from a clean Spin checkout. The server binds an available loopback port and prints its number.
+Check [native application CI](.github/workflows/native-spin.yml) for the three AOT adapters. The Java commands below require a compiler that supports both isolated actors and the imported application. The historical Java pin `752d1fcd` fails this requirement. Use a matching GraalVM JDK 25 and Maven from a clean Spin checkout. The server binds an available loopback port and prints its number.
 
 ```sh
 git submodule update --init --recursive
@@ -50,8 +50,10 @@ Stop the interactive example with Ctrl+C.
 | [pooled_http.atto](examples/pooled_http.atto) | Pooled | `POST /pooled`, reuse up to four workers with independent guarded state |
 
 The last three example files target the current actor, timer, state, and unary
-reply contracts in [atto-spec](https://github.com/atto-lang/atto-spec). Backend
-guest verification is pending. All request-specific data stays local to each
+reply contracts in [atto-spec](https://github.com/atto-lang/atto-spec). LLVM, Cranelift and .NET exercised all six profiles on Spin `6906d26`.
+The [native workflow](.github/workflows/native-spin.yml) reruns them for each change.
+The historical Java pin `752d1fcd` rejects the newer actor forms.
+All request-specific data stays local to each
 receive. The serial and concurrent routes use one worker each, with monotonically
 increasing per-actor response sequence numbers and a guarded in-flight receive
 counter. A concurrent peak greater than one establishes simultaneous logical
@@ -105,7 +107,7 @@ The central registration/dispatch API is:
 
 ```atto
 val builder = spin.builder();
-val path = http_routing.path("/hello", arr[http_routing.literal("hello")]);
+val path = http_routing.path("/hello", Array.of(http_routing.literal("hello")));
 builder.get(path, http.handler("SharedHello")).unwrap();
 val app = builder.build().unwrap();
 val server = http.listen("127.0.0.1", 0, 128, 1048576, 30000);
@@ -146,7 +148,7 @@ OPTIONS, 404, 405, and Allow synthesis come from the router.
 
 `builder.use(hook)` registers supervisor middleware. The canonical `.atto`
 API accepts an owned implementation of `spin.Middleware` from the public Spin module.
-Each `handle(borrow! mut HttpExchange request): bool` call borrows the exchange
+Each `handle(mut HttpExchange request): bool` call borrows the exchange
 exclusively for that invocation. Historical `.ores` callers use the
 `Fnc<bool(borrow HttpExchange)>` registration API.
 Hooks run in registration order after routing metadata/captures are attached,
@@ -274,6 +276,6 @@ The adapter must execute the actual compiled guest in its own process (use `exec
 
 ### Current AttoLang source migration (candidate)
 
-Use `val` for a stable writable builder or claimed exchange and plain arguments for readonly call loans, such as `builder.get(path, handler)` and `Html.h1(child)`. Use `mut request` for an exclusive call loan and `take! request` to hand ownership to the dispatcher. The December 14 [local binding v2 amendment](https://github.com/atto-lang/atto-spec/blob/main/spec/27-implicit-const-and-const-mut.md) makes local `val` equivalent to `const mut`. The canonical source still declares explicit loan contracts where the current compiler needs them across module and HTTP capability boundaries.
+Use `val` for a stable writable builder or claimed exchange and plain arguments for readonly call loans, such as `builder.get(path, handler)` and `Html.h1(child)`. Use `mut request` for an exclusive call loan and `take! request` to hand ownership to the dispatcher. The December 14 [local binding v2 amendment](https://github.com/atto-lang/atto-spec/blob/main/spec/27-implicit-const-and-const-mut.md) makes local `val` equivalent to `const mut`. In parameter declarations plain reference types express read loans, `mut` permits mutation and `rebind` permits local reassignment. The builder retains explicit `mut self` where it mutably borrows storage. A consuming `take! T` formal and `take! value` argument transfer ownership together, as required by [ownership and memory](https://github.com/atto-lang/atto-spec/blob/main/spec/04-ownership-and-memory.md).
 
 The rendering example (`examples/render.atto`) prints its loopback port at startup and serves the same escaped page at `/page?name=Alice` through an isolated actor and `/page/shared?name=Alice` through a shared-scheduled actor. Both use `susp receive`, claim their own exchange, and create a fresh page through the same imported renderer. Responses report the actor mode in `X-Actor-Mode`. The examples use the canonical isolated actor declaration.

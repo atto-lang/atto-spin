@@ -73,7 +73,7 @@ define isolated actor BrokenStartup as
 end
 
 define class Headers implements spin.Middleware as
-  pub handle(borrow! mut HttpExchange request): bool {
+  pub handle(mut HttpExchange request): bool {
     request.set_header("X-Spin", "test");
     if request.operation_id eq "spin.404" || request.operation_id eq "spin.405" ||
        request.operation_id eq "spin.204" do
@@ -104,7 +104,7 @@ end
 
 // Observability marker: terminal paths must never run later hooks.
 define class SecondHook implements spin.Middleware as
-  pub handle(borrow! mut HttpExchange request): bool {
+  pub handle(mut HttpExchange request): bool {
     request.set_header("X-Spin-Second-Hook", "yes");
     return true;
   }

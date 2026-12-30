@@ -91,7 +91,7 @@ pub define class ProfileDispatcher as
     self.app = take! app;
     self.server = take! server;
   }
-  pub susp dispatch(self, take! HttpExchange mut request) -> void {
+  pub susp dispatch(take! HttpExchange mut request) -> void {
     val int resumed = process.monotonic_ns();
     if request.target eq "/__stop" do
       await request.respond(200, "text/plain", "stop");
