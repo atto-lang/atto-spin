@@ -1,0 +1,25 @@
+// Select the route limit or the server default at request admission.
+// Read the limit before moving the request or suspending for a chunk.
+define class BodyBudget as
+  pub val int max_bytes;
+  pub val int read_size;
+end
+
+fnc budget_for<lt! budget>(
+  bool has_override,
+  Borrow<BodyBudget, lt=budget> route,
+  Borrow<BodyBudget, lt=budget> server
+) -> Borrow<BodyBudget, lt=budget> {
+  if has_override do return route; fi
+  return server;
+}
+
+pub fnc main() -> int {
+  val server = new BodyBudget(1048576, 8192);
+  val upload = new BodyBudget(32768, 4096);
+  val bound = budget_for(true, upload, server).max_bytes;
+  val chunk = budget_for(false, upload, server).read_size;
+  if bound != upload.max_bytes do return 1; fi
+  if chunk != server.read_size do return 2; fi
+  return bound / chunk;
+}

@@ -125,7 +125,7 @@ PY
         tests/builder_contracts_20261101.atto tests/bounded_html_text.atto \
         tests/budget_growth_v2.atto tests/html_render.atto verification/html_text.atto \
         tests/server.atto tests/profiled-concurrent-server.atto tests/profiled-pooled-server.atto \
-        tests/sustained-pool-server.atto examples/mixed.atto examples/render.atto \
+        tests/sustained-pool-server.atto examples/mixed.atto examples/render.atto examples/route_budget.atto \
         examples/unary_http.atto examples/serial_concurrent.atto examples/pooled_http.atto \
         dependencies/http-routing/tests/router_semantics.atto dependencies/http-routing/tests/guest_*.atto; do
         prepare "$root/$source"
@@ -146,7 +146,7 @@ router = re.search(r'ROUTER_CANDIDATE_GOLDENS_PASS=(\d+)', text)
 if not receipt or not router:
     raise SystemExit('Missing native portable or router execution receipt')
 programs, modules, linked, blocked = map(int, receipt.groups())
-if programs < 22 or modules < 6 or linked < 4 or blocked or int(router[1]) < 29:
+if programs < 23 or modules < 6 or linked < 4 or blocked or int(router[1]) < 29:
     raise SystemExit('Incomplete Spin native source inventory or router golden execution')
 PY
     run python3 -B "$root/tests/native-pooled-replay.py" 2>&1 | tee "$output/pooled-$carriers.log"
