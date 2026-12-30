@@ -1,0 +1,27 @@
+name: Spin generation lifecycle bounded model
+on:
+  pull_request:
+    paths:
+      - 'verification/spin-generation-lifecycle-v1.mjs'
+      - 'verification/spin-exchange-generation-v2.mjs'
+      - '.github/workflows/generation-lifecycle-model.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact checkout
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: bash scripts/verify_ci_checkout_head.sh
+      - name: Exhaustive bounded lifecycle and mutation controls (host only)
+        run: |
+          node verification/spin-generation-lifecycle-v1.mjs
+          node verification/spin-exchange-generation-v2.mjs
