@@ -12,8 +12,14 @@ git -C "$tmp/compiler-source" add tracked .gitignore
 git -C "$tmp/compiler-source" -c user.name=Audit -c user.email=audit@example.invalid commit -qm init
 ref="$(git -C "$tmp/compiler-source" rev-parse HEAD)"
 git -C "$tmp/router" init -q
-mkdir -p "$tmp/router/scripts"
-printf '#!/usr/bin/env bash\nexit 0\n' > "$tmp/router/scripts/test.sh"
+mkdir -p "$tmp/router/scripts" "$tmp/router/tests"
+# A different upstream pin used to make Spin's preflight impossible to satisfy.
+printf '%040d\n' 42 > "$tmp/router/SOURCE_REF"
+printf '#!/usr/bin/env bash\nexit 65\n' > "$tmp/router/scripts/test.sh"
+printf 'semantics fixture\n' > "$tmp/router/tests/router_semantics.atto"
+printf 'SEMANTICS_OK\n' > "$tmp/router/tests/expected.txt"
+printf 'router case fixture\n' > "$tmp/router/tests/guest_match.atto"
+printf 'ROUTER_CASE_OK\n' > "$tmp/router/tests/guest_match.expected"
 printf 'router\n' > "$tmp/router/tracked"
 git -C "$tmp/router" add .
 git -C "$tmp/router" -c user.name=Audit -c user.email=audit@example.invalid commit -qm init
@@ -21,6 +27,7 @@ git -C "$tmp/otel" init -q
 printf 'otel\n' > "$tmp/otel/tracked"
 git -C "$tmp/otel" add tracked
 git -C "$tmp/otel" -c user.name=Audit -c user.email=audit@example.invalid commit -qm init
+cp "$root/scripts/replay-router-candidate.sh" "$tmp/project/scripts/"
 cp "$root/scripts/test.sh" "$tmp/project/scripts/test.sh"
 cp "$root/scripts/check-pins.sh" "$tmp/project/scripts/check-pins.sh"
 cp "$root/scripts/compiler.sh" "$tmp/project/scripts/compiler.sh"
@@ -39,7 +46,11 @@ printf '%s\n' "$*" >> "$PREFLIGHT_COMPILER_CALLS"
 check_only=0
 if [[ "${1:-}" = '--check' ]]; then check_only=1; shift; fi
 [[ "$#" = 2 && "$1" = '--platform=server' && -f "$2" ]]
-if [[ "$check_only" = 0 && "$2" == */tests/html_render.atto ]]; then
+if [[ "$check_only" = 0 && "$2" == */tests/router_semantics.atto ]]; then
+  echo SEMANTICS_OK
+elif [[ "$check_only" = 0 && "$2" == */tests/guest_match.atto ]]; then
+  echo "${PREFLIGHT_MOCK_ROUTER_RESULT:-ROUTER_CASE_OK}"
+elif [[ "$check_only" = 0 && "$2" == */tests/html_render.atto ]]; then
   echo "${PREFLIGHT_MOCK_RENDER_RESULT:-HTML_RENDER_OK}"
 fi
 COMPILER
@@ -78,6 +89,10 @@ expect_failure() {
 }
 run >/dev/null
 cat > "$tmp/expected-calls" <<EXPECTED
+--check --platform=server $tmp/project/dependencies/http-routing/tests/router_semantics.atto
+--platform=server $tmp/project/dependencies/http-routing/tests/router_semantics.atto
+--check --platform=server $tmp/project/dependencies/http-routing/tests/guest_match.atto
+--platform=server $tmp/project/dependencies/http-routing/tests/guest_match.atto
 --check --platform=server $tmp/project/examples/mixed.atto
 --check --platform=server $tmp/project/tests/builder_contracts_20261101.atto
 --platform=server $tmp/project/tests/builder_contracts_20261101.atto
@@ -88,6 +103,9 @@ cat > "$tmp/expected-calls" <<EXPECTED
 EXPECTED
 diff -u "$tmp/expected-calls" "$PREFLIGHT_COMPILER_CALLS"
 # A compiler invocation that exits zero but returns the wrong guest output is a failure.
+export PREFLIGHT_MOCK_ROUTER_RESULT=WRONG_ROUTER_GOLDEN
+expect_failure 'WRONG_ROUTER_GOLDEN'
+unset PREFLIGHT_MOCK_ROUTER_RESULT
 export PREFLIGHT_MOCK_RENDER_RESULT=WRONG_GOLDEN
 expect_failure 'Native HTML golden test failed'
 unset PREFLIGHT_MOCK_RENDER_RESULT
