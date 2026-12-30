@@ -216,6 +216,23 @@ when embedding in another host. No automatic handler retry is performed.
 See [the compiler compatibility contract](docs/BACKENDS.md) for pinned Java/LLVM
 revisions, reproducible checks, and unsupported features.
 
+The [native application parity workflow](.github/workflows/native-spin.yml)
+builds exact public LLVM, Cranelift, and .NET compiler trees. Both native Rust
+compiler lanes link the same pinned native runtime. Each lane checks the source
+inventory, executes the independent package consumer and router goldens, then
+runs the real HTTP, rendering, mixed-actor, six-profile, and profiled/sustained
+pool suites on one and four configured shared carriers. The workflow preserves
+source revisions, native object or NativeAOT build receipts, and executed guest
+logs for review. It runs on pull requests, main updates and manual dispatch.
+The pinned Java acceptance workflows remain separate.
+
+For a local compiler built from the same exact checkout, use
+`scripts/replay-native-portable.sh BACKEND SPIN_SHA COMPILER_DIR COMPILER_SHA
+ABSOLUTE_ADAPTER RECEIPT_DIR` with the corresponding compiler adapter and cache
+variables configured as in `scripts/ci-native-portable.sh`. The fixed-workload
+pooled checks validate worker identity, sampled telemetry and retirement;
+controlled comparative performance uses the separate sustained workload below.
+
 ## Reusable workers and sustained load
 
 See [reusable request actors](docs/REUSABLE_ACTORS.md) for
