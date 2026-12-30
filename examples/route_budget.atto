@@ -19,7 +19,7 @@ pub fnc main() -> int {
   val upload = new BodyBudget(32768, 4096);
   val bound = budget_for(true, upload, server).max_bytes;
   val chunk = budget_for(false, upload, server).read_size;
-  if bound != upload.max_bytes do return 1; fi
-  if chunk != server.read_size do return 2; fi
+  if bound neq upload.max_bytes do return 1; fi
+  if chunk neq server.read_size do return 2; fi
   return bound / chunk;
 }
