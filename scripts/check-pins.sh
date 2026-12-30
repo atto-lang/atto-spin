@@ -24,24 +24,26 @@ source_status="$(git -C "$source_dir" status --porcelain --untracked-files=all)"
 
 project_top="$(git -C "$root" rev-parse --show-toplevel 2>/dev/null)" || { echo 'Cannot inspect Spin checkout root' >&2; exit 65; }
 [[ "$(cd "$project_top" && pwd -P)" == "$root" ]] || { echo 'Spin must be its own Git checkout root' >&2; exit 65; }
-router="$root/dependencies/http-routing"
-[[ -d "$router" ]] || { echo 'Router submodule is not initialized' >&2; exit 65; }
-router_top="$(git -C "$router" rev-parse --show-toplevel 2>/dev/null)" || { echo 'Cannot inspect router checkout root' >&2; exit 65; }
-[[ "$(cd "$router_top" && pwd -P)" == "$router" ]] || { echo 'Router must be its own Git checkout root' >&2; exit 65; }
-router_status="$(git -C "$router" status --porcelain --untracked-files=all)" || { echo 'Cannot inspect router checkout status' >&2; exit 65; }
-[[ -z "$router_status" ]] || { echo 'Router checkout must be clean' >&2; exit 65; }
+check_dependency_pin() {
+  local relative=$1 label=$2 lower_label=$3 checkout="$root/$1" top status expected staged actual mode kind
+  [[ -d "$checkout" ]] || { echo "$label submodule is not initialized" >&2; exit 65; }
+  top="$(git -C "$checkout" rev-parse --show-toplevel 2>/dev/null)" || { echo "Cannot inspect ${lower_label} checkout root" >&2; exit 65; }
+  [[ "$(cd "$top" && pwd -P)" == "$checkout" ]] || { echo "$label must be its own Git checkout root" >&2; exit 65; }
+  status="$(git -C "$checkout" status --porcelain --untracked-files=all)" || { echo "Cannot inspect ${lower_label} checkout status" >&2; exit 65; }
+  [[ -z "$status" ]] || { echo "$label checkout must be clean" >&2; exit 65; }
+  read -r mode kind expected _ < <(git -C "$root" ls-tree HEAD -- "$relative")
+  [[ "$mode" == 160000 && "$kind" == commit && "$expected" =~ ^[0-9a-f]{40}$ ]] || { echo "Invalid committed ${lower_label} gitlink" >&2; exit 65; }
+  staged="$(git -C "$root" rev-parse ":$relative" 2>/dev/null)" || { echo "Cannot inspect ${lower_label} index gitlink" >&2; exit 65; }
+  [[ "$staged" == "$expected" ]] || { echo "$label index gitlink differs from committed tree" >&2; exit 65; }
+  actual="$(git -C "$checkout" rev-parse --verify HEAD 2>/dev/null)" || { echo "Cannot inspect ${lower_label} revision" >&2; exit 65; }
+  [[ "$actual" == "$expected" ]] || { echo "$label revision differs from committed gitlink" >&2; exit 65; }
+}
 
-# Read the immutable HEAD gitlink, not the mutable index (ls-files --stage).
-gitlink="$(git -C "$root" ls-tree HEAD -- dependencies/http-routing)" || { echo 'Cannot inspect committed router gitlink' >&2; exit 65; }
-[[ "$gitlink" =~ ^160000[[:space:]]commit[[:space:]]([0-9a-f]{40})[[:space:]]dependencies/http-routing$ ]] || { echo 'Invalid committed router gitlink' >&2; exit 65; }
-expected_router="${BASH_REMATCH[1]}"
-staged_router="$(git -C "$root" rev-parse ':dependencies/http-routing' 2>/dev/null)" || { echo 'Cannot inspect router index gitlink' >&2; exit 65; }
-[[ "$staged_router" == "$expected_router" ]] || { echo 'Router index gitlink differs from committed tree' >&2; exit 65; }
-router_head="$(git -C "$router" rev-parse --verify HEAD 2>/dev/null)" || { echo 'Cannot inspect router revision' >&2; exit 65; }
-[[ "$router_head" == "$expected_router" ]] || { echo 'Router revision differs from committed gitlink' >&2; exit 65; }
+check_dependency_pin dependencies/http-routing Router router
+check_dependency_pin dependencies/otel Otel otel
 
-# The compiler/router pins alone do not attest the Spin sources under test.
-# Ignore submodule worktrees here because the router is checked separately.
+# The compiler/dependency pins alone do not attest the Spin sources under test.
+# Ignore submodule worktrees here because each dependency is checked above.
 project_status="$(git -C "$root" status --porcelain --untracked-files=all --ignore-submodules=all)" || {
   echo 'Cannot inspect Spin checkout status' >&2
   exit 65

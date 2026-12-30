@@ -12,7 +12,7 @@ workers across requests. It uses `oreslang-http-routing` for route
 matching and native `http` capabilities from `oreslang-source.java` for I/O.
 
 This is a **draft HTTP/1.1 framework**. Its runtime and router dependencies are
-pinned to tested compiler/router snapshots; it is not a published stable release.
+pinned to compiler, router, and telemetry snapshots; it is not a published stable release.
 
 ## Run the mixed actor example
 
@@ -133,12 +133,12 @@ bash scripts/ci-native.sh
 ORESLANG_COMPILER="$PWD/scripts/compiler.sh" python3 scripts/benchmark.py
 ```
 
-Tests require clean compiler/router checkouts at exact pins and execute native
+Tests require clean compiler and dependency checkouts at exact pins and execute native
 Oreslang, not a compiler test double.
 The launcher also rejects compiler revisions differing from `SOURCE_REF`, dirty
-compiler/router trees, modified/staged/untracked Spin application sources,
+compiler or dependency trees, modified/staged/untracked Spin application sources,
 any worktree or index substitution of the committed `SOURCE_REF` blob, and
-router submodule pointers that differ from the committed `HEAD` gitlink
+router and telemetry submodule pointers that differ from the committed `HEAD` gitlink
 (including index-only substitutions). The
 `bash scripts/test-preflight.sh` regression uses local mock repositories; it
 checks preflight logic, **not** Oreslang guest execution. These checks establish

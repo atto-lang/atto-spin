@@ -1,6 +1,6 @@
 import module spin from "../src/spin";
 import module demo_page from "./render_support/page";
-import module http_routing from "../dependencies/http-routing/src/http_routing";
+import module http_routing from pkg "@atto-lang.http.routing/routing";
 
 // Both handlers render a fresh page in their own actor turn. Only the
 // deployment/scheduling class differs; no HttpExchange or Html is shared.

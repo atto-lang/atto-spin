@@ -4,7 +4,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/ores-spin-preflight.XXXXXX")"
 tmp="$(cd "$tmp" && pwd -P)"
 trap 'rm -rf "$tmp"' EXIT
-mkdir -p "$tmp/compiler-source" "$tmp/router" "$tmp/project/scripts" "$tmp/project/tests" "$tmp/project/examples" "$tmp/project/dependencies"
+mkdir -p "$tmp/compiler-source" "$tmp/router" "$tmp/otel" "$tmp/project/scripts" "$tmp/project/tests" "$tmp/project/examples" "$tmp/project/dependencies"
 git -C "$tmp/compiler-source" init -q
 printf 'compiler source\n' > "$tmp/compiler-source/tracked"
 printf 'target/\n' > "$tmp/compiler-source/.gitignore"
@@ -17,6 +17,10 @@ printf '#!/usr/bin/env bash\nexit 0\n' > "$tmp/router/scripts/test.sh"
 printf 'router\n' > "$tmp/router/tracked"
 git -C "$tmp/router" add .
 git -C "$tmp/router" -c user.name=Audit -c user.email=audit@example.invalid commit -qm init
+git -C "$tmp/otel" init -q
+printf 'otel\n' > "$tmp/otel/tracked"
+git -C "$tmp/otel" add tracked
+git -C "$tmp/otel" -c user.name=Audit -c user.email=audit@example.invalid commit -qm init
 cp "$root/scripts/test.sh" "$tmp/project/scripts/test.sh"
 cp "$root/scripts/check-pins.sh" "$tmp/project/scripts/check-pins.sh"
 cp "$root/scripts/compiler.sh" "$tmp/project/scripts/compiler.sh"
@@ -54,6 +58,7 @@ JAVA
 chmod +x "$tmp/fake-java"
 git -C "$tmp/project" init -q
 git -C "$tmp/project" -c protocol.file.allow=always submodule add -q "$tmp/router" dependencies/http-routing
+git -C "$tmp/project" -c protocol.file.allow=always submodule add -q "$tmp/otel" dependencies/otel
 git -C "$tmp/project" add .
 git -C "$tmp/project" -c user.name=Audit -c user.email=audit@example.invalid commit -qm fixture
 export ORESLANG_COMPILER="$tmp/compiler" ORESLANG_SOURCE_DIR="$tmp/compiler-source"
@@ -132,6 +137,19 @@ if run_launcher >/dev/null 2>&1; then echo 'Launcher accepted staged router gitl
 git -C "$tmp/project" reset -q HEAD -- dependencies/http-routing
 expect_failure 'Router revision differs from committed gitlink'
 git -C "$router" checkout -q --detach "$old_router_ref"
+otel="$tmp/project/dependencies/otel"
+old_otel_ref="$(git -C "$otel" rev-parse HEAD)"
+printf 'dirty\n' >> "$otel/tracked"
+expect_failure 'Otel checkout must be clean'
+git -C "$otel" restore tracked
+printf 'second\n' >> "$otel/tracked"
+git -C "$otel" add tracked
+git -C "$otel" -c user.name=Audit -c user.email=audit@example.invalid commit -qm second
+expect_failure 'Otel revision differs from committed gitlink'
+git -C "$tmp/project" add dependencies/otel
+expect_failure 'Otel index gitlink differs from committed tree'
+git -C "$tmp/project" restore --staged dependencies/otel
+git -C "$otel" checkout -q --detach "$old_otel_ref"
 git -C "$tmp/project" add dependencies/http-routing
 run >/dev/null
 printf 'modified application fixture\n' >> "$tmp/project/examples/mixed.atto"
