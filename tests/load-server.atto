@@ -5,7 +5,8 @@ define actor SharedLoad as
   susp receive(ActorMail<String> mail): void {
     val request = http.claim(mail.value);
     request.set_header("X-Actor-Mode", "shared");
-    request.set_header("Server-Timing", request.server_timing);
+    val server_timing_header = request.server_timing;
+    request.set_header("Server-Timing", server_timing_header);
     await request.respond(200, "text/plain", "ok\n");
     self.end();
     return;
@@ -16,7 +17,8 @@ define isolated actor IsolatedLoad as
   susp receive(ActorMail<String> mail): void {
     val request = http.claim(mail.value);
     request.set_header("X-Actor-Mode", "isolated");
-    request.set_header("Server-Timing", request.server_timing);
+    val server_timing_header = request.server_timing;
+    request.set_header("Server-Timing", server_timing_header);
     await request.respond(200, "text/plain", "ok\n");
     self.end();
     return;

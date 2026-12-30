@@ -9,9 +9,11 @@ define actor SharedReply as
       return s.count;
     });
     val request = http.claim(mail.value);
-    request.set_header("Server-Timing", request.server_timing);
+    val server_timing_header = request.server_timing;
+    request.set_header("Server-Timing", server_timing_header);
     request.set_header("X-Actor-Mode", "shared");
-    request.set_header("X-Request-Id", request.request_id);
+    val request_id_header = request.request_id;
+    request.set_header("X-Request-Id", request_id_header);
     if count != 1 do request.abort(); self.end(); return; fi
     val Future<void> response = spin.text(mut request, 200, "shared");
     await response;
@@ -23,7 +25,8 @@ end
 define isolated actor PrivateReply as
   susp receive(ActorMail<String> mail): void {
     val request = http.claim(mail.value);
-    request.set_header("Server-Timing", request.server_timing);
+    val server_timing_header = request.server_timing;
+    request.set_header("Server-Timing", server_timing_header);
     request.set_header("X-Actor-Mode", "isolated");
     if request.operation_id eq "echo" do
       val body = await request.body_text();
@@ -74,7 +77,8 @@ define class Headers implements spin.Middleware as
     request.set_header("X-Spin", "test");
     if request.operation_id eq "spin.404" || request.operation_id eq "spin.405" ||
        request.operation_id eq "spin.204" do
-      request.set_header("X-Route-Outcome", request.operation_id);
+      val operation_id_header = request.operation_id;
+      request.set_header("X-Route-Outcome", operation_id_header);
     fi
     if request.header("X-Stop-Without-Response") eq "yes" do
       return false;
