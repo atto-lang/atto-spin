@@ -1,4 +1,4 @@
-"""Compile a real Spin call and two single-change negative controls."""
+"""Compile a real Spin call and three single-change negative controls."""
 from pathlib import Path
 import re
 import shutil
@@ -40,10 +40,12 @@ def main(adapter):
         path.parent.mkdir()
         check(adapter, path, original)
         check(adapter, path, original.replace(CALL, CALL.replace("take!", "mut")),
+              r"\bE_CALLSITE_MUT_REQUIRES_BORROW\b")
+        check(adapter, path, original.replace(CALL, CALL.replace("take!", "borrow!")),
               r"cannot consume (?:an exclusive loan|a borrowed value)|NET_NOMINAL_OWNERSHIP: .*consuming position requires")
         check(adapter, path, original.replace(CALL, CALL + '\n    request.set_header("X-Late", "invalid");'),
               r"E_MOVED: use of moved value 'request'|use after move: request\b|NET_NOMINAL_MOVED: .*owner request has already moved")
-    print("SPIN_RESPONSE_OWNERSHIP_PASS transferred=1 borrowed_rejected=1 reuse_rejected=1")
+    print("SPIN_RESPONSE_OWNERSHIP_PASS transferred=1 borrowed_rejected=1 reuse_rejected=1 callsite_mut_rejected=1")
 
 
 if __name__ == "__main__":

@@ -101,7 +101,7 @@ define pub module spin as
         val decision = self.router.resolve(exchange.method, http_routing.request_path(segments));
         if decision.is_match() do
           exchange.set_route(decision.operation_id, decision.pipeline_id, decision.contract_id);
-          self.bindings.get(decision.handler_id).prepare(mut exchange);
+          self.bindings.get(decision.handler_id).prepare(borrow! exchange);
         elif decision.is_not_found() do
           exchange.set_route("spin.404", -1, -1);
         elif decision.is_limit_exceeded() do
@@ -115,11 +115,11 @@ define pub module spin as
         // Each hook receives a call-scoped exclusive loan; no loan is retained
         // between hooks or when dispatch transfers the exchange.
         for (const hook of self.middleware) {
-          if !hook.handle(mut exchange) do
+          if !hook.handle(borrow! exchange) do
             // A hook must either transfer the reply or allow dispatch to
             // continue. Fail closed if it abandons a writable exchange.
             if exchange.can_respond do
-              self.framework_reply(mut exchange, "spin.500");
+              self.framework_reply(borrow! exchange, "spin.500");
             fi
             return;
           fi
@@ -128,15 +128,15 @@ define pub module spin as
           if !exchange.can_respond do return; fi
         }
         if decision.is_match() do
-          self.bindings.get(decision.handler_id).dispatch(mut exchange);
+          self.bindings.get(decision.handler_id).dispatch(borrow! exchange);
           return;
         fi
         if decision.is_not_found() do
-          self.framework_reply(mut exchange, "spin.404");
+          self.framework_reply(borrow! exchange, "spin.404");
           return;
         fi
         if decision.is_limit_exceeded() do
-          self.framework_reply(mut exchange, "spin.414");
+          self.framework_reply(borrow! exchange, "spin.414");
           return;
         fi
         let String allowed = "";
@@ -148,14 +148,14 @@ define pub module spin as
         }
         exchange.set_header("Allow", allowed);
         if decision.is_automatic_options() do
-          self.framework_reply(mut exchange, "spin.204");
+          self.framework_reply(borrow! exchange, "spin.204");
         else
-          self.framework_reply(mut exchange, "spin.405");
+          self.framework_reply(borrow! exchange, "spin.405");
         fi
         return;
       } catch (failure) {
         if exchange.can_respond do
-          self.framework_reply(mut exchange, "spin.500");
+          self.framework_reply(borrow! exchange, "spin.500");
         fi
         return;
       }

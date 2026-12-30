@@ -68,7 +68,7 @@ define pub module bounded_html_text as
         staged.add(copy_octet(borrow! self.bytes, i).unwrap());
       }
       for (let int i = 0; i < input.size; set i++) {
-        emit_octet(borrow! mut staged, input.get_copy(i).unwrap());
+        emit_octet(borrow! staged, input.get_copy(i).unwrap());
       }
       if staged.size != old + need do return false; fi
       set self.bytes <- take! staged;
