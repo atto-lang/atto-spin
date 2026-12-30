@@ -6,7 +6,7 @@ define actor SharedLoad as
   let String identity = "";
   let bool reused = false;
   susp receive(ActorMail<String> mail): void {
-    if self.identity == ""; then self.identity = process.unique_id(); fi
+    if self.identity == "" do self.identity = process.unique_id(); fi
     val request = http.claim(mail.value);
     val bool sampled = request.header("X-Profile") == "yes";
     val int claimed = process.monotonic_ns();
@@ -20,7 +20,7 @@ define actor SharedLoad as
     val int responding = process.monotonic_ns();
     await request.respond(200, "text/plain", "ok\n");
     val int finished = process.monotonic_ns();
-    if sampled; then
+    if sampled do
       otel.metric("spin-profile-shared", trace, "admission.to_claim", "histogram", "ns", claimed - admitted);
       otel.metric("spin-profile-shared", trace, "mailbox.move_to_claim", "histogram", "ns", mailbox);
       otel.metric("spin-profile-shared", trace, "actor.prepare", "histogram", "ns", responding - claimed);
@@ -35,7 +35,7 @@ define isoactor IsolatedLoad as
   let String identity = "";
   let bool reused = false;
   susp receive(ActorMail<String> mail): void {
-    if self.identity == ""; then self.identity = process.unique_id(); fi
+    if self.identity == "" do self.identity = process.unique_id(); fi
     val request = http.claim(mail.value);
     val bool sampled = request.header("X-Profile") == "yes";
     val int claimed = process.monotonic_ns();
@@ -49,7 +49,7 @@ define isoactor IsolatedLoad as
     val int responding = process.monotonic_ns();
     await request.respond(200, "text/plain", "ok\n");
     val int finished = process.monotonic_ns();
-    if sampled; then
+    if sampled do
       otel.metric("spin-profile-isolated", trace, "admission.to_claim", "histogram", "ns", claimed - admitted);
       otel.metric("spin-profile-isolated", trace, "mailbox.move_to_claim", "histogram", "ns", mailbox);
       otel.metric("spin-profile-isolated", trace, "actor.prepare", "histogram", "ns", responding - claimed);
@@ -77,8 +77,8 @@ pub susp fnc main(): void {
   loop {
     val request = await server.accept();
     val int resumed = process.monotonic_ns();
-    if server.active > peak; then peak = server.active; fi
-    if request.target == "/__stop"; then
+    if server.active > peak do peak = server.active; fi
+    if request.target == "/__stop" do
       await request.respond(200, "text/plain", "stop");
       break;
     fi
@@ -90,7 +90,7 @@ pub susp fnc main(): void {
     val int dispatching = process.monotonic_ns();
     app.dispatch(take! request);
     val int dispatched = process.monotonic_ns();
-    if sampled; then
+    if sampled do
       otel.metric("spin-profile", trace, "http.admission_to_queue", "histogram", "ns", queued - admitted);
       otel.metric("spin-profile", trace, "http.queue", "histogram", "ns", accept_ready - queued);
       otel.metric("spin-profile", trace, "accept.ready_to_resume", "histogram", "ns", resumed - accept_ready);

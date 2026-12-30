@@ -5,7 +5,7 @@ define actor SharedLoad as
   let String identity = "";
   let bool reused = false;
   susp receive(ActorMail<String> mail): void {
-    if self.identity == ""; then self.identity = process.unique_id(); fi
+    if self.identity == "" do self.identity = process.unique_id(); fi
     val request = http.claim(mail.value);
     request.set_header("X-Actor-Mode", "shared");
     request.set_header("X-Worker", self.identity);
@@ -20,7 +20,7 @@ define isoactor IsolatedLoad as
   let String identity = "";
   let bool reused = false;
   susp receive(ActorMail<String> mail): void {
-    if self.identity == ""; then self.identity = process.unique_id(); fi
+    if self.identity == "" do self.identity = process.unique_id(); fi
     val request = http.claim(mail.value);
     request.set_header("X-Actor-Mode", "isolated");
     request.set_header("X-Worker", self.identity);
@@ -47,8 +47,8 @@ pub susp fnc main(): void {
   let int peak = 0;
   loop {
     val request = await server.accept();
-    if server.active > peak; then peak = server.active; fi
-    if request.target == "/__stop"; then
+    if server.active > peak do peak = server.active; fi
+    if request.target == "/__stop" do
       await request.respond(200, "text/plain", "stop");
       break;
     fi

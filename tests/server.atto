@@ -10,7 +10,7 @@ define actor SharedReply as
     request.set_header("Server-Timing", request.server_timing);
     request.set_header("X-Actor-Mode", "shared");
     request.set_header("X-Request-Id", request.request_id);
-    if self.count != 1; then request.abort(); self.end(); return; fi
+    if self.count != 1 do request.abort(); self.end(); return; fi
     val Future<void> response = spin.text(mut request, 200, "shared");
     await response;
     self.end();
@@ -23,36 +23,36 @@ define isoactor PrivateReply as
     val request = http.claim(mail.value);
     request.set_header("Server-Timing", request.server_timing);
     request.set_header("X-Actor-Mode", "isolated");
-    if request.operation_id == "echo"; then
+    if request.operation_id == "echo" do
       val body = await request.body_text();
       val Future<void> response = spin.text(mut request, 200, body);
       await response;
-    elif request.operation_id == "binary"; then
+    elif request.operation_id == "binary" do
       await request.start(200, "application/octet-stream");
       loop {
         val Array<int> chunk = await request.read_chunk(32);
-        if chunk.size == 0; then break; fi
+        if chunk.size == 0 do break; fi
         await request.write_bytes(chunk);
       }
       await request.finish();
-    elif request.operation_id == "params"; then
+    elif request.operation_id == "params" do
       val body = request.param("id") + "|" + request.query("q") + "|" + request.cookie("session");
       await request.respond(200, "text/plain", body);
-    elif request.operation_id == "wildcard"; then
+    elif request.operation_id == "wildcard" do
       val body = request.param_at("rest", 0) + "|" + request.param_at("rest", 1);
       await request.respond(200, "text/plain", body);
-    elif request.operation_id == "stream"; then
+    elif request.operation_id == "stream" do
       await request.start(200, "text/event-stream");
       await request.write("data: one\n\n");
       await request.write("data: two\n\n");
       await request.finish();
-    elif request.operation_id == "crash"; then
+    elif request.operation_id == "crash" do
       val Option<int> missing = None;
       missing.unwrap();
-    elif request.operation_id == "linger"; then
+    elif request.operation_id == "linger" do
       await request.respond(200, "text/plain", "linger");
       return;
-    elif request.operation_id == "timeout"; then
+    elif request.operation_id == "timeout" do
       return;
     else
       await request.respond(200, "text/plain", "private");
@@ -72,24 +72,24 @@ define class Headers implements Middleware as
   pub handle(borrow! mut HttpExchange request): bool {
     request.set_header("X-Spin", "test");
     if request.operation_id == "spin.404" || request.operation_id == "spin.405" ||
-       request.operation_id == "spin.204"; then
+       request.operation_id == "spin.204" do
       request.set_header("X-Route-Outcome", request.operation_id);
     fi
-    if request.header("X-Stop-Without-Response") == "yes"; then
+    if request.header("X-Stop-Without-Response") == "yes" do
       return false;
     fi
-    if request.header("X-Respond-And-Continue") == "yes"; then
+    if request.header("X-Respond-And-Continue") == "yes" do
       request.respond(403, "text/plain", "middleware response");
       return true;
     fi
-    if request.header("X-Fail") == "yes"; then
+    if request.header("X-Fail") == "yes" do
       request.set_header("Bad Header", "invalid");
     fi
-    if request.header("Origin") == "https://example.test"; then
+    if request.header("Origin") == "https://example.test" do
       request.set_header("Access-Control-Allow-Origin", "https://example.test");
       request.set_header("Vary", "Origin");
     fi
-    if request.pipeline_id == 7 && request.header("Authorization") != "Bearer test"; then
+    if request.pipeline_id == 7 && request.header("Authorization") != "Bearer test" do
       request.respond(401, "text/plain", "Unauthorized");
       return false;
     fi
@@ -139,7 +139,7 @@ pub susp fnc main(): void {
   stdio.println(server.port);
   loop {
     val request = await server.accept();
-    if request.target == "/__stop"; then
+    if request.target == "/__stop" do
       await request.respond(200, "text/plain", "stopping");
       break;
     fi
