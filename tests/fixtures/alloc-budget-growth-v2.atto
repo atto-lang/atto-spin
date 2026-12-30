@@ -1,5 +1,5 @@
 // Candidate: exercise actual library import, not a copied function.
-import module budget_growth_v2 from "atto.core/budget_growth_v2";
+import namespace budget_growth_v2 from core.budget_growth_v2;
 
 pub fnc main(): int {
   if budget_growth_v2.plan(0, 0, 0, 0, 0) != 0 do return 1; fi

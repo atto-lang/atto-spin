@@ -1,6 +1,6 @@
 // Candidate actor-local staged HTML text output. Logical octet slots only.
 import module alloc_string from "atto.alloc/string";
-import module html_text_width_v1 from "atto.core/html_text_width_v1";
+import namespace html_text_width_v1 from core.html_text_width_v1;
 
 define module bounded_html_text as
   fnc copy_octet(borrow Array<int> bytes, int index) -> Option<int> {
@@ -53,25 +53,25 @@ define module bounded_html_text as
       if old > budget - old do return false; fi
       let int remaining = limit - old;
       val int transient_remaining = budget - old - old;
-      if transient_remaining < remaining do set remaining = transient_remaining; fi
+      if transient_remaining < remaining do set remaining <- transient_remaining; fi
       if input.size > remaining do return false; fi
       if !alloc_string.valid_utf8(borrow! input) do return false; fi
       let int need = 0;
-      for (let int i = 0; i < input.size; i++) {
+      for (let int i = 0; i < input.size; set i++) {
         val int octet = input.get_copy(i).unwrap_or(-1);
         val int width = html_text_width_v1.octet_width(octet);
         if width < 1 || width > remaining - need do return false; fi
-        set need = need + width;
+        set need <- need + width;
       }
       let mut Array<int> staged = new Array<int>();
-      for (let int i = 0; i < old; i++) {
+      for (let int i = 0; i < old; set i++) {
         staged.add(copy_octet(borrow! self.bytes, i).unwrap());
       }
-      for (let int i = 0; i < input.size; i++) {
+      for (let int i = 0; i < input.size; set i++) {
         emit_octet(borrow! mut staged, input.get_copy(i).unwrap());
       }
       if staged.size != old + need do return false; fi
-      self.bytes = take! staged;
+      set self.bytes <- take! staged;
       return true;
     }
   end

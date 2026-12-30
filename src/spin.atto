@@ -41,12 +41,12 @@ define module spin as
     }
     pub prepare(borrow! mut HttpExchange exchange): void {
       val int count = self.pattern.size();
-      for (let int i = 0; i < count; i++) {
+      for (let int i = 0; i < count; set i++) {
         val segment = self.pattern.segment_at(i);
         if segment.kind == 1 do
           exchange.add_param(segment.value, exchange.path_at(i));
         elif segment.kind == 2 do
-          for (let int j = i; j < exchange.path_size; j++) {
+          for (let int j = i; j < exchange.path_size; set j++) {
             exchange.add_param(segment.value, exchange.path_at(j));
           }
         fi
@@ -91,7 +91,7 @@ define module spin as
     pub dispatch(self, take! HttpExchange mut exchange) -> void {
       try {
         val Array<String> segments = new Array<String>();
-        for (let int i = 0; i < exchange.path_size; i++) {
+        for (let int i = 0; i < exchange.path_size; set i++) {
           segments.add(exchange.path_at(i));
         }
         val decision = self.router.resolve(exchange.method, http_routing.request_path(segments));
@@ -137,7 +137,7 @@ define module spin as
         fi
         let String allowed = "";
         val int allow_count = self.router.allow_count(borrow! decision);
-        for (let int i = 0; i < allow_count; i++) {
+        for (let int i = 0; i < allow_count; set i++) {
           if i > 0 do set allowed = allowed + ", "; fi
           val String method = self.router.allow_method_at(borrow! decision, i).unwrap();
           set allowed = allowed + method;
@@ -197,7 +197,7 @@ define module spin as
     }
     pub build(mut self) -> Result<Application, String> {
       if self.built do return Err("builder already consumed"); fi
-      self.built = true;
+      set self.built <- true;
       val router = self.router.build();
       val bindings = self.binding_slot.pop().unwrap();
       val middleware = self.middleware_slot.pop().unwrap();
