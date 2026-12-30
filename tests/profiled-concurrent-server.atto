@@ -64,7 +64,7 @@ pub define class ProfileDispatcher as
   val spin.Application app;
   val HttpServer server;
   pub constructor(spin.Application app, HttpServer server) { self.app = app; self.server = server; }
-  pub dispatch(self, take! HttpExchange mut request) -> void {
+  pub dispatch(self, mut HttpExchange request) -> void {
     val int resumed = process.monotonic_ns();
     if request.target == "/__stop" do
       request.respond(200, "text/plain", "stop");
