@@ -21,7 +21,7 @@ define actor SharedLoad as
       set s.reused <- true;
       return previous;
     });
-    val bool sampled = request.header("X-Profile") == "yes";
+    val bool sampled = request.header("X-Profile") eq "yes";
     val int claimed = process.monotonic_ns();
     val int admitted = request.admitted_ns;
     val int mailbox = request.move_to_claim_ns;
@@ -62,7 +62,7 @@ define isolated actor IsolatedLoad as
       set s.reused <- true;
       return previous;
     });
-    val bool sampled = request.header("X-Profile") == "yes";
+    val bool sampled = request.header("X-Profile") eq "yes";
     val int claimed = process.monotonic_ns();
     val int admitted = request.admitted_ns;
     val int mailbox = request.move_to_claim_ns;
@@ -102,11 +102,11 @@ pub susp fnc main(): void {
     val request = await server.accept();
     val int resumed = process.monotonic_ns();
     if server.active > peak do peak = server.active; fi
-    if request.target == "/__stop" do
+    if request.target eq "/__stop" do
       await request.respond(200, "text/plain", "stop");
       break;
     fi
-    val bool sampled = request.header("X-Profile") == "yes";
+    val bool sampled = request.header("X-Profile") eq "yes";
     val String trace = request.request_id;
     val int admitted = request.admitted_ns;
     val int queued = request.http_queued_ns;

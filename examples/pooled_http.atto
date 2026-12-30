@@ -43,7 +43,7 @@ pub susp fnc main(): void {
   stdio.println(server.port);
   loop {
     val request = await server.accept();
-    if request.target == "/__stop" do
+    if request.target eq "/__stop" do
       await request.respond(200, "text/plain", "stop");
       break;
     fi

@@ -18,7 +18,7 @@ define pub module spin as
     susp receive(ActorMail<String> mail): void {
       val request = http.claim(mail.value);
       val String operation = request.operation_id;
-      val int status = operation == "spin.404" ? 404 : operation == "spin.414" ? 414 : operation == "spin.204" ? 204 : operation == "spin.405" ? 405 : 500;
+      val int status = operation eq "spin.404" ? 404 : operation eq "spin.414" ? 414 : operation eq "spin.204" ? 204 : operation eq "spin.405" ? 405 : 500;
       val String body = status == 404 ? "Not Found" : status == 414 ? "URI Too Long" : status == 204 ? "" : status == 405 ? "Method Not Allowed" : "Internal Server Error";
       request.set_header("X-Spin-Responder", "actor");
       await request.respond(status, "text/plain; charset=utf-8", body);
@@ -212,15 +212,15 @@ define pub module spin as
   pub fnc require_param(borrow! HttpExchange request, String name) -> Result<String, String> {
     if request.param_size(name) != 1 do return Err("expected one path parameter: " + name); fi
     val String value = request.param(name);
-    return value == "" ? Err("empty path parameter: " + name) : Ok(value);
+    return value eq "" ? Err("empty path parameter: " + name) : Ok(value);
   }
   pub fnc require_query(borrow! HttpExchange request, String name) -> Result<String, String> {
     val String value = request.query(name);
-    return value == "" ? Err("missing or empty query parameter: " + name) : Ok(value);
+    return value eq "" ? Err("missing or empty query parameter: " + name) : Ok(value);
   }
   pub fnc require_header(borrow! HttpExchange request, String name) -> Result<String, String> {
     val String value = request.header(name);
-    return value == "" ? Err("missing or empty header: " + name) : Ok(value);
+    return value eq "" ? Err("missing or empty header: " + name) : Ok(value);
   }
 
   pub fnc builder() -> Builder { return new Builder(); }
