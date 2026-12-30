@@ -2,30 +2,54 @@ import module spin from "../src/spin.atto";
 import module http_routing from pkg "@atto-lang.http.routing/routing";
 
 define actor SharedLoad as
-  let String identity = "";
-  let bool reused = false;
-  susp receive(ActorMail<String> mail): void {
-    if self.identity == "" do set self.identity <- process.unique_id(); fi
+  state {
+    let String identity = "";
+    let bool reused = false;
+  }
+  on_start(): void using state.write {
+    val identity = process.unique_id();
+    self.handle_state(critical-write |s| -> {
+      set s.identity <- identity;
+    });
+  }
+  susp receive(ActorMail<String> mail): void using state.read, state.write {
     val request = http.claim(mail.value);
+    val identity = self.handle_state(critical-read |s| -> copy!! s.identity);
+    val reused = self.handle_state(critical-write |s| -> {
+      val previous = s.reused;
+      set s.reused <- true;
+      return previous;
+    });
     request.set_header("X-Actor-Mode", "shared");
-    request.set_header("X-Worker", self.identity);
-    request.set_header("X-Reused", self.reused ? "yes" : "no");
-    set self.reused <- true;
+    request.set_header("X-Worker", identity);
+    request.set_header("X-Reused", reused ? "yes" : "no");
     await request.respond(200, "text/plain", "ok\n");
     return;
   }
 end
 
 define isolated actor IsolatedLoad as
-  let String identity = "";
-  let bool reused = false;
-  susp receive(ActorMail<String> mail): void {
-    if self.identity == "" do set self.identity <- process.unique_id(); fi
+  state {
+    let String identity = "";
+    let bool reused = false;
+  }
+  on_start(): void using state.write {
+    val identity = process.unique_id();
+    self.handle_state(critical-write |s| -> {
+      set s.identity <- identity;
+    });
+  }
+  susp receive(ActorMail<String> mail): void using state.read, state.write {
     val request = http.claim(mail.value);
+    val identity = self.handle_state(critical-read |s| -> copy!! s.identity);
+    val reused = self.handle_state(critical-write |s| -> {
+      val previous = s.reused;
+      set s.reused <- true;
+      return previous;
+    });
     request.set_header("X-Actor-Mode", "isolated");
-    request.set_header("X-Worker", self.identity);
-    request.set_header("X-Reused", self.reused ? "yes" : "no");
-    set self.reused <- true;
+    request.set_header("X-Worker", identity);
+    request.set_header("X-Reused", reused ? "yes" : "no");
     await request.respond(200, "text/plain", "ok\n");
     return;
   }

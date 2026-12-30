@@ -2,14 +2,17 @@ import module spin from "../src/spin.atto";
 import module http_routing from pkg "@atto-lang.http.routing/routing";
 
 define actor SharedReply as
-  let int count = 0;
-  susp receive(ActorMail<String> mail): void {
-    set self.count <- self.count + 1;
+  state { let int count = 0; }
+  susp receive(ActorMail<String> mail): void using state.write {
+    val count = self.handle_state(critical-write |s| -> {
+      set s.count <- s.count + 1;
+      return s.count;
+    });
     val request = http.claim(mail.value);
     request.set_header("Server-Timing", request.server_timing);
     request.set_header("X-Actor-Mode", "shared");
     request.set_header("X-Request-Id", request.request_id);
-    if self.count != 1 do request.abort(); self.end(); return; fi
+    if count != 1 do request.abort(); self.end(); return; fi
     val Future<void> response = spin.text(mut request, 200, "shared");
     await response;
     self.end();
@@ -62,8 +65,7 @@ define isolated actor PrivateReply as
 end
 
 define isolated actor BrokenStartup as
-  val int required;
-  on_start(): void { return; }
+  on_start(): void { panic new Error("HTTP worker startup failed"); }
   receive(ActorMail<String> mail): void { self.end(); return; }
 end
 

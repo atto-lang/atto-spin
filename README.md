@@ -64,6 +64,12 @@ bash tests/mixed-http.sh
 bash tests/actor-profiles-http.sh
 ```
 
+The unary actor declaration is also preserved byte for byte in
+`verification/http_unary_actor.atto` for native hosted-receive ABI replay.
+`verification/http_text_actor.atto` is a historical direct-field compatibility
+fixture used for native runtime and performance receipts. The application and
+pooled actor tests use sealed state guards.
+
 The second test checks UTF-8 body echo, one-live-receive serial behavior,
 same-incarnation reentrancy, typed unary response, four-worker bounded reuse and
 graceful server shutdown. It must pass on actual compiled application sources

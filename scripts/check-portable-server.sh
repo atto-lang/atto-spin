@@ -74,7 +74,7 @@ while IFS= read -r -d '' path; do
         fi
       fi
       ;;
-    examples/*|tests/*|verification/html_text.atto|verification/http_text_actor.atto)
+    examples/*|tests/*|verification/html_text.atto|verification/http_text_actor.atto|verification/http_unary_actor.atto)
       printf 'CHECK: %s\n' "$path"
       if ! run "$adapter" --check --platform=server "$root/$path"; then
         failed=$((failed + 1))
@@ -111,6 +111,7 @@ run python3 -B "$root/tests/integration.py"
 run python3 -B "$root/tests/integration.py" --concurrent-profile
 run python3 -B "$root/tests/render_dual_mode.py"
 run bash "$root/tests/mixed-http.sh"
+run bash "$root/tests/actor-profiles-http.sh"
 verify_checkout "$root" "$spin_sha"
 verify_checkout "$compiler_dir" "$compiler_sha"
 [[ "$(git hash-object -- "$adapter")" == "$adapter_hash" ]] || die 'adapter changed during replay'
