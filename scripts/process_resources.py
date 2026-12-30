@@ -1,11 +1,15 @@
-"""Low-overhead Linux process CPU/RSS sampling for repeatable Spin benchmarks."""
+"""Process CPU, RSS and OS thread sampling for repeatable Spin benchmarks."""
 from pathlib import Path
 import os
+import platform
+import subprocess
 import threading
 import time
 
 def process_snapshot(pid):
-    """One /proc/<pid>/stat sample; None for an exited/inaccessible process."""
+    """One resource sample, or None for an exited/inaccessible process."""
+    if platform.system() == "Darwin":
+        return darwin_snapshot(pid)
     try:
         line = Path(f"/proc/{pid}/stat").read_text()
         rest = line.rsplit(") ", 1)[1].split()
@@ -19,6 +23,25 @@ def process_snapshot(pid):
         }
     except (OSError, ValueError, IndexError, KeyError):
         return None
+
+def darwin_snapshot(pid):
+    try:
+        process = subprocess.run(["ps", "-o", "rss=,time=,lstart=", "-p", str(pid)],
+                                 capture_output=True, text=True, check=True, timeout=3)
+        rss, elapsed, start = process.stdout.strip().split(None, 2)
+        cpu_seconds = sum(float(part) * 60 ** index
+                          for index, part in enumerate(reversed(elapsed.split(":"))))
+        threads = subprocess.run(["ps", "-M", "-p", str(pid)], capture_output=True,
+                                 text=True, check=True, timeout=3)
+        count = sum(1 for row in threads.stdout.splitlines()[1:]
+                    if len(row.split()) >= 2 and row.split()[1] == str(pid))
+        if count < 1:
+            return None
+        return {"cpu_seconds": cpu_seconds, "rss_bytes": int(rss) * 1024,
+                "threads": count, "start_ticks": start}
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
 
 def environment():
     result = {"affinity_cpu_count": len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else None}
@@ -85,7 +108,8 @@ class ProcessSampler:
         self.stop_event.set()
         self.thread.join(timeout=5)
         result = {
-            "scope": "Linux /proc CPU and resident memory; separate Python load-generator and Java server processes, both on one runner",
+            "scope": "Process CPU, resident memory and OS threads; separate load generator and guest server on one host",
+            "sampling_source": "macOS ps" if platform.system() == "Darwin" else "Linux /proc",
             "host": environment(),
             "summary": {role: _aggregate(series) for role, series in self.samples.items()},
         }

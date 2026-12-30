@@ -116,8 +116,29 @@ def clean_checkout(path, expected):
         raise ValueError("uninitialized or mismatched submodule")
 
 
-def verify_sources(candidate=False):
+def verify_sources(candidate=False, backend=None):
     """Select an explicit pin contract; never fall back after a failed check."""
+    if backend:
+        name, root, head, adapter = backend
+        root = Path(root).resolve(strict=True)
+        adapter = Path(adapter).resolve(strict=True)
+        if not re.fullmatch(r"[0-9a-f]{40}", head):
+            raise ValueError("full compiler revision required")
+        clean_checkout(ROOT, git(ROOT, "rev-parse", "HEAD"))
+        clean_checkout(root, head)
+        if not adapter.is_file() or not os.access(adapter, os.X_OK):
+            raise ValueError("reviewed executable server adapter required")
+        return {
+            "pin_contract": "explicit reviewed compiler and adapter",
+            "backend": name,
+            "spin_head": git(ROOT, "rev-parse", "HEAD"),
+            "spin_tree": git(ROOT, "rev-parse", "HEAD^{tree}"),
+            "compiler_head": head,
+            "compiler_tree": git(root, "rev-parse", "HEAD^{tree}"),
+            "adapter_sha256": hashlib.sha256(adapter.read_bytes()).hexdigest(),
+            "router_head": git(ROOT / "dependencies/http-routing", "rev-parse", "HEAD"),
+            "otel_head": git(ROOT / "dependencies/otel", "rev-parse", "HEAD"),
+        }
     if candidate:
         java_dir = Path(os.environ["SPIN_JAVA_CHECKOUT"]).resolve(strict=True)
         pinfile = ROOT / "JAVA_SPEC_TIP_REF"
@@ -173,8 +194,11 @@ def run_trial(args, concurrency, mode, env, output):
     stdout = []
     with (output / (tag + ".stderr.log")).open("w") as stderr:
         try:
+            adapter = (args.backend[3] if args.backend else
+                       str(ROOT / ("scripts/adapters/java-candidate.sh" if args.candidate_java else "scripts/compiler.sh")))
+            startup_begin = time.monotonic()
             process = subprocess.Popen(
-                [str(ROOT / ("scripts/adapters/java-candidate.sh" if args.candidate_java else "scripts/compiler.sh")), "--platform=server",
+                [adapter, "--platform=server",
                  "--allow-net=127.0.0.1:0", str(FIXTURE)],
                 cwd=ROOT, env=env, text=True, bufsize=1,
                 stdout=subprocess.PIPE, stderr=stderr)
@@ -201,6 +225,7 @@ def run_trial(args, concurrency, mode, env, output):
                         raise RuntimeError("guest exited before port announcement")
                     if time.monotonic() >= deadline:
                         raise TimeoutError("guest did not advertise port within 45s")
+            startup_s = time.monotonic() - startup_begin
             async def measure():
                 sampler = ProcessSampler(process.pid, interval_s=2.0)
                 sampler.start()
@@ -213,6 +238,7 @@ def run_trial(args, concurrency, mode, env, output):
                 finally:
                     resources = sampler.finish()
                     (output / (tag + ".resources.json")).write_text(json.dumps(resources, indent=2) + "\n")
+                result["startup_s"] = startup_s
                 (output / (tag + ".json")).write_text(json.dumps(result, indent=2) + "\n")
                 await stop_server(port)
                 return result
@@ -231,6 +257,7 @@ def run_trial(args, concurrency, mode, env, output):
                               "successful_rps": result["successful_rps"], "p50_ms": result["p50_ms"],
                               "p95_ms": result["p95_ms"], "p99_ms": result["p99_ms"],
                               "p999_ms": result["p999_ms"], "latency_samples": result["latency_samples"],
+                              "startup_s": result["startup_s"],
                               "runtime": runtime}), flush=True)
         finally:
             (output / (tag + ".stdout.log")).write_text("\n".join(stdout) + "\n")
@@ -251,7 +278,10 @@ def main():
     parser.add_argument("--warmup", type=float, default=0.0)
     parser.add_argument("--pool-size", type=int, default=100)
     parser.add_argument("--capacity", type=int, default=10000)
-    parser.add_argument("--candidate-java", action="store_true", help="use the separately pinned Java candidate adapter, not historical SOURCE_REF")
+    backend_mode = parser.add_mutually_exclusive_group()
+    backend_mode.add_argument("--candidate-java", action="store_true", help="use the separately pinned Java candidate adapter, not historical SOURCE_REF")
+    backend_mode.add_argument("--backend", nargs=4, metavar=("NAME", "ROOT", "SHA", "ADAPTER"),
+                              help="run a reviewed portable server adapter for an exact compiler revision")
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
     try:
@@ -269,12 +299,19 @@ def main():
     pool, capacity = declared_limits(FIXTURE.read_text())
     if args.pool_size != pool or args.capacity != capacity:
         parser.error("options must match tracked Atto fixture; edit/commit fixture and rerun exact-head CI to change limits")
-    pins = verify_sources(args.candidate_java)
+    if args.backend:
+        name, root, sha, adapter = args.backend
+        if name not in {"java", "llvm", "net", "cranelift"}:
+            parser.error("unknown parity backend")
+        args.backend = (name, str(Path(root).resolve()), sha, str(Path(adapter).resolve()))
+    pins = verify_sources(args.candidate_java, args.backend)
     args.out.mkdir(parents=True, exist_ok=False)
     env = os.environ.copy()
-    java_bin = env.get("SPIN_JAVA_BIN" if args.candidate_java else "ORES_JAVA", "java")
-    env["JAVA_TOOL_OPTIONS"] = env.get("JAVA_TOOL_OPTIONS", "") + \
-        " -Xms256m -Xmx3g -Djdk.httpserver.maxConnections=20000 -Dsun.net.httpserver.maxIdleConnections=20000"
+    java_bin = env.get("SPIN_JAVA_BIN" if args.candidate_java or args.backend else "ORES_JAVA", "java")
+    java_trial = not args.backend or args.backend[0] == "java"
+    if java_trial:
+        env["JAVA_TOOL_OPTIONS"] = env.get("JAVA_TOOL_OPTIONS", "") + \
+            " -Xms256m -Xmx3g -Djdk.httpserver.maxConnections=20000 -Dsun.net.httpserver.maxIdleConnections=20000"
     metadata = {
         **pins,
         "fixture_sha256": hashlib.sha256(FIXTURE.read_bytes()).hexdigest(),
@@ -282,11 +319,11 @@ def main():
         "config": {"duration_s": args.duration, "warmup_s": args.warmup, "concurrencies": concurrencies,
                    "modes": args.modes, "pool_size": pool, "capacity": capacity},
         "host": {"os": platform.system(), "release": platform.release(), "arch": platform.machine()},
+        "scope": "pinned compiled guest and closed-loop verifier on one host",
         "java_version": subprocess.check_output(
             [java_bin, "-version"], stderr=subprocess.STDOUT, text=True
-        ).strip(),
-        "java_options": env["JAVA_TOOL_OPTIONS"],
-        "scope": "pinned Java guest and closed-loop verifier on one host"
+        ).strip() if java_trial else None,
+        "java_options": env.get("JAVA_TOOL_OPTIONS") if java_trial else None
     }
     (args.out / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")
     failed = []
@@ -297,7 +334,7 @@ def main():
             except Exception as exc:
                 failed.append(f"c{concurrency}-{mode}: {type(exc).__name__}: {exc}")
                 print(failed[-1], file=sys.stderr, flush=True)
-    if verify_sources(args.candidate_java) != pins:
+    if verify_sources(args.candidate_java, args.backend) != pins:
         failed.append("source provenance changed during trials")
     (args.out / "validation.json").write_text(json.dumps({"pass": not failed, "violations": failed}, indent=2) + "\n")
     if failed:

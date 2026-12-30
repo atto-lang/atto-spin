@@ -191,6 +191,15 @@ See [framing replay history](docs/HTTP_FRAMING_JAVA2629_CANDIDATE.md). The expan
 
 [PR #9](https://github.com/ores-truffle-oreslang/oreslang-spin/pull/9) provides a separate, opt-in native Java guest benchmark and Linux process resource sampler. It uses the canonical tracked `tests/sustained-pool-server.atto` fixture, exact Git checkout/pin guards and 180-second configurable sustained HTTP requests. Run `python3 scripts/test-sustained-matrix.py` and `python3 scripts/sustained-matrix.py --duration 180 --concurrency 100,1000,10000 --out /tmp/spin-pooled-sustained` from an admitted clean checkout. Host-only harness tests are not guest benchmark results; record real CI runner, SHA/tree, resource limits and nonzero steps. See [benchmark contract](docs/SUSTAINED_POOLED_BENCHMARK.md).
 
+For a cross-backend trial, use the same committed fixture and identical concurrency, warmup, duration, pool size and admission limits for each qualified compiler. Pass its clean checkout, full revision, and reviewed portable server adapter:
+
+```sh
+python3 -B scripts/sustained-matrix.py --backend llvm /absolute/compiler FULL_COMMIT_SHA /absolute/server-adapter \
+  --duration 180 --warmup 10 --concurrency 100,1000,10000 --out /tmp/spin-llvm-sustained
+```
+
+The adapter must execute the actual compiled guest in its own process (use `exec` for a shell launcher). The report records compiler and Spin commit/tree hashes, adapter digest, launch-to-ready time, throughput, latency percentiles, RSS, and process thread counts on Linux or macOS. Host and guest AOT provenance and scheduler carrier counts require their own receipts. Compare results only with matching test configuration and comparable host load.
+
 ### Current AttoLang source migration (candidate)
 
 Use plain arguments for readonly calls such as `builder.get(path, handler)` and `Html.h1(child)`. Use `mut request` for an exclusive call loan and `take! request` to hand ownership to the dispatcher. The canonical source still declares explicit loan contracts where the current compiler needs them across module and HTTP capability boundaries.
