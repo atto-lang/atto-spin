@@ -21,7 +21,7 @@ define pub module spin_html as
 
     static fnc wrap(String tag, borrow! Html child) -> Html {
       val Html result = new Html("");
-      set result.encoded = "<" + tag + ">" + child.encoded + "</" + tag + ">";
+      set result.encoded <- "<" + tag + ">" + child.encoded + "</" + tag + ">";
       return result;
     }
 
@@ -32,10 +32,10 @@ define pub module spin_html as
     pub static fnc fragment(Array<Html> children) -> Html {
       let String combined = "";
       for (const child of children) {
-        set combined = combined + child.encoded;
+        set combined <- combined + child.encoded;
       }
       val Html result = new Html("");
-      set result.encoded = combined;
+      set result.encoded <- combined;
       return result;
     }
 
@@ -61,7 +61,7 @@ define pub module spin_html as
 
     pub static fnc document(borrow! Html root) -> Html {
       val Html result = new Html("");
-      set result.encoded = "<!doctype html>" + root.encoded;
+      set result.encoded <- "<!doctype html>" + root.encoded;
       return result;
     }
   end
