@@ -6,7 +6,7 @@ define actor HttpTextEcho receives String as
     val request = http.claim(mail.value);
     val body = await request.body_text();
     self.requests = self.requests + 1;
-    val Future<void> response = spin_http_text.text(mut request, 200, body);
+    val Future<void> response = spin_http_text.text(borrow! request, 200, body);
     await response;
   }
 end

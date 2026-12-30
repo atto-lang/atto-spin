@@ -53,7 +53,7 @@ val app = builder.build().unwrap();
 val server = http.listen("127.0.0.1", 0, 128, 1048576, 30000);
 loop {
   val request = await server.accept();
-  app.dispatch(take! request);
+  app.dispatch(borrow! request);
 }
 ```
 
@@ -202,6 +202,8 @@ The adapter must execute the actual compiled guest in its own process (use `exec
 
 ### Current AttoLang source migration (candidate)
 
-Use plain arguments for readonly calls such as `builder.get(path, handler)` and `Html.h1(child)`. Use `mut request` for an exclusive call loan and `take! request` to hand ownership to the dispatcher. In signatures, use a plain type for read-only access, `mut` to modify the referenced value, and `rebind` to reassign the local parameter. Keep `borrow!`, `take!`, `share!`, and `copy!` out of parameter declarations.
+Use a plain parameter for read-only access, `mut` for access that can modify the referenced value, and `rebind` only for reassignment of the parameter itself. Keep `borrow!`, `take!`, `share!`, and `copy!` at call sites or in expressions.
+
+For example, `Html.h1(child)` reads the child. In `app.dispatch(borrow! request)`, the `mut HttpExchange` parameter makes the loan exclusive for the synchronous call. The dispatcher forwards the loan to middleware. Once a handler takes over the response, the caller must not reuse the exchange. A borrowed exchange cannot cross a suspension.
 
 The rendering example (`examples/render.atto`) prints its loopback port at startup and serves the same escaped page at `/page?name=Alice` through an isolated actor and `/page/shared?name=Alice` through a shared-scheduled actor. Both use `susp receive`, claim their own exchange, and create a fresh page through the same imported renderer. Responses report the actor mode in `X-Actor-Mode`. The pinned Java compiler uses `define isoactor` for its executable isolated actor API.

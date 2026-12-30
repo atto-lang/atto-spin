@@ -8,7 +8,7 @@ define module spin_html as
     let String encoded;
 
     pub constructor(String untrusted_text) {
-      self.encoded = spin_html_text.escape(untrusted_text); // doesn'tn need set keyword call in constructor?
+      self.encoded = spin_html_text.escape(untrusted_text);
     }
 
     // Serialized, escaped HTML. This method does NOT make arbitrary raw
@@ -59,7 +59,7 @@ define module spin_html as
 
     pub static fnc document(Html root) -> Html {
       let mut Html result = new Html("");
-      result.encoded = "<!doctype html>" + root.encoded;
+      set result.encoded <- "<!doctype html>" + root.encoded;
       return result;
     }
   end

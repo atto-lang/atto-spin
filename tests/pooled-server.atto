@@ -1,5 +1,5 @@
 import module spin from "../src/spin.atto";
-import module http_routing from "../dependencies/http-routing/src/http_routing.atto";
+import module http_routing from pkg "@atto-lang.http.routing/routing";
 
 define actor SharedLoad as
   let String identity = "";
@@ -52,7 +52,7 @@ pub susp fnc main(): void {
       await request.respond(200, "text/plain", "stop");
       break;
     fi
-    app.dispatch(take! request);
+    app.dispatch(borrow! request);
   }
   await server.shutdown(1000);
   stdio.println("SERVER_COUNTERS");

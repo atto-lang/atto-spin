@@ -1,4 +1,4 @@
-import module http_routing from "../dependencies/http-routing/src/http_routing.atto";
+import module http_routing from pkg "@atto-lang.http.routing/routing";
 import module spin_html from "./render/html";
 import module spin_http_text from "./http_text.atto";
 
@@ -97,7 +97,7 @@ define module spin as
         val decision = self.router.resolve(exchange.method, http_routing.request_path(segments));
         if decision.is_match() do
           exchange.set_route(decision.operation_id, decision.pipeline_id, decision.contract_id);
-          self.bindings.get(decision.handler_id).prepare(mut exchange);
+          self.bindings.get(decision.handler_id).prepare(borrow! exchange);
         elif decision.is_not_found() do
           exchange.set_route("spin.404", -1, -1);
         elif decision.is_limit_exceeded() do
@@ -111,11 +111,11 @@ define module spin as
         // Each hook receives a call-scoped exclusive loan; no loan is retained
         // between hooks or when dispatch transfers the exchange.
         for (const hook of self.middleware) {
-          if !hook.handle(mut exchange) do
+          if !hook.handle(borrow! exchange) do
             // A hook must either transfer the reply or allow dispatch to
             // continue. Fail closed if it abandons a writable exchange.
             if exchange.can_respond do
-              self.framework_reply(mut exchange, "spin.500");
+              self.framework_reply(borrow! exchange, "spin.500");
             fi
             return;
           fi
@@ -124,15 +124,15 @@ define module spin as
           if !exchange.can_respond do return; fi
         }
         if decision.is_match() do
-          self.bindings.get(decision.handler_id).dispatch(mut exchange);
+          self.bindings.get(decision.handler_id).dispatch(borrow! exchange);
           return;
         fi
         if decision.is_not_found() do
-          self.framework_reply(mut exchange, "spin.404");
+          self.framework_reply(borrow! exchange, "spin.404");
           return;
         fi
         if decision.is_limit_exceeded() do
-          self.framework_reply(mut exchange, "spin.414");
+          self.framework_reply(borrow! exchange, "spin.414");
           return;
         fi
         let String allowed = "";
@@ -144,14 +144,14 @@ define module spin as
         }
         exchange.set_header("Allow", allowed);
         if decision.is_automatic_options() do
-          self.framework_reply(mut exchange, "spin.204");
+          self.framework_reply(borrow! exchange, "spin.204");
         else
-          self.framework_reply(mut exchange, "spin.405");
+          self.framework_reply(borrow! exchange, "spin.405");
         fi
         return;
       } catch (failure) {
         if exchange.can_respond do
-          self.framework_reply(mut exchange, "spin.500");
+          self.framework_reply(borrow! exchange, "spin.500");
         fi
         return;
       }
@@ -175,24 +175,25 @@ define module spin as
       self.middleware_slot = middleware;
     }
 
-    pub use(Middleware hook) -> Result<bool, String> {
+    pub use(mut self, Middleware hook) -> Result<bool, String> {
       if self.built do return Err("builder already consumed"); fi
       self.middleware_slot.get(0).add(hook);
       return Ok(true);
     }
 
-    pub route(String method, http_routing.PathPattern path, HttpHandler handler,
+    pub route(mut self, String method, http_routing.PathPattern path, HttpHandler handler,
               int pipeline, int contract_id, String operation) -> Result<bool, String> {
       if self.built do return Err("builder already consumed"); fi
-      val result = self.router.route(method, path, self.binding_slot.get(0).size, pipeline, contract_id, operation);
+      val int binding_index = self.binding_slot.get(0).size;
+      val result = self.router.route(method, path, binding_index, pipeline, contract_id, operation);
       if result.is_err() do return Err("invalid or conflicting route"); fi
       self.binding_slot.get(0).add(new Binding(handler, path.copy(), pipeline, contract_id));
       return Ok(true);
     }
-    pub get(http_routing.PathPattern path, HttpHandler handler) -> Result<bool, String> {
+    pub get(mut self, http_routing.PathPattern path, HttpHandler handler) -> Result<bool, String> {
       return self.route("GET", path, handler, -1, -1, "");
     }
-    pub post(http_routing.PathPattern path, HttpHandler handler) -> Result<bool, String> {
+    pub post(mut self, http_routing.PathPattern path, HttpHandler handler) -> Result<bool, String> {
       return self.route("POST", path, handler, -1, -1, "");
     }
     pub build(mut self) -> Result<Application, String> {
@@ -221,7 +222,7 @@ define module spin as
 
   pub fnc builder() -> Builder { return new Builder(); }
   pub fnc text(mut HttpExchange exchange, int status, String body) -> Future<void> {
-    return spin_http_text.text(mut exchange, status, body);
+    return spin_http_text.text(borrow! exchange, status, body);
   }
   pub fnc html(mut HttpExchange exchange, int status, String body) -> Future<void> {
     return exchange.respond(status, "text/html; charset=utf-8", body);

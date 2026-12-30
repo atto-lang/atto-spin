@@ -43,6 +43,11 @@ pub fnc main(): void {
     stdio.println("FAIL: element composition");
     return;
   fi
+  // Composing the document must preserve its root and previously escaped text.
+  if spin_html.Html.document(borrow! root).markup() != page.markup() || "<!doctype html>" + root.markup() != page.markup() do
+    stdio.println("FAIL: document consumed or rewrote root");
+    return;
+  fi
   val dangerous_text = spin_html.Html.text("</div><script>");
   val safe_div = spin_html.Html.div(dangerous_text);
   if safe_div.markup() != "<div>&lt;/div&gt;&lt;script&gt;</div>" do

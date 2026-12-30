@@ -5,6 +5,14 @@ name = "oreslang-spin"
 version = "0.1.0-draft"
 root = "."
 
+[package]
+name = "@atto-lang.web.spin"
+version = "0.1.0"
+
+[dependencies]
+"@atto-lang.http.routing" = { path = "dependencies/http-routing" }
+"@atto-lang.observability.otel" = { path = "dependencies/otel" }
+
 [source]
 roots = ["src", "examples", "tests", "verification"]
 import_paths = []

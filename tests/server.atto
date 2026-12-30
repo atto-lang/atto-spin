@@ -1,6 +1,6 @@
 import module spin from "../src/spin.atto";
 import interface Middleware from "../src/spin.atto";
-import module http_routing from "../dependencies/http-routing/src/http_routing.atto";
+import module http_routing from pkg "@atto-lang.http.routing/routing";
 
 define actor SharedReply as
   let int count = 0;
@@ -11,7 +11,7 @@ define actor SharedReply as
     request.set_header("X-Actor-Mode", "shared");
     request.set_header("X-Request-Id", request.request_id);
     if self.count != 1 do request.abort(); self.end(); return; fi
-    val Future<void> response = spin.text(mut request, 200, "shared");
+    val Future<void> response = spin.text(borrow! request, 200, "shared");
     await response;
     self.end();
     return;
@@ -25,7 +25,7 @@ define isoactor PrivateReply as
     request.set_header("X-Actor-Mode", "isolated");
     if request.operation_id == "echo" do
       val body = await request.body_text();
-      val Future<void> response = spin.text(mut request, 200, body);
+      val Future<void> response = spin.text(borrow! request, 200, body);
       await response;
     elif request.operation_id == "binary" do
       await request.start(200, "application/octet-stream");
@@ -143,7 +143,7 @@ pub susp fnc main(): void {
       await request.respond(200, "text/plain", "stopping");
       break;
     fi
-    app.dispatch(take! request);
+    app.dispatch(borrow! request);
   }
   await server.shutdown(1000);
   stdio.println(server.active);

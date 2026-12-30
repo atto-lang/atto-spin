@@ -1,6 +1,6 @@
-import module otel from "../dependencies/otel/src/otel.atto";
+import module otel from pkg "@atto-lang.observability.otel/telemetry";
 import module spin from "../src/spin.atto";
-import module http_routing from "../dependencies/http-routing/src/http_routing.atto";
+import module http_routing from pkg "@atto-lang.http.routing/routing";
 
 define actor SharedLoad as
   let String identity = "";
@@ -88,7 +88,7 @@ pub susp fnc main(): void {
     val int queued = request.http_queued_ns;
     val int accept_ready = request.accept_ready_ns;
     val int dispatching = process.monotonic_ns();
-    app.dispatch(take! request);
+    app.dispatch(borrow! request);
     val int dispatched = process.monotonic_ns();
     if sampled do
       otel.metric("spin-profile", trace, "http.admission_to_queue", "histogram", "ns", queued - admitted);
