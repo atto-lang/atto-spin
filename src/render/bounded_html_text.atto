@@ -1,6 +1,6 @@
 // Candidate actor-local staged HTML text output. Logical octet slots only.
 import module alloc_string from "atto.alloc/string";
-import module html_text_width_v1 from "atto.std/html_text_width_v1";
+import module html_text_width_v1 from "atto.core/html_text_width_v1";
 
 define module bounded_html_text as
   fnc copy_octet(borrow Array<int> bytes, int index) -> Option<int> {

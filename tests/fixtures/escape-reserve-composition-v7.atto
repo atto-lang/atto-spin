@@ -1,6 +1,6 @@
 // Candidate composition of two actual library imports, not an allocator or writer.
-import module budget_growth_v2 from "atto.alloc/budget_growth_v2";
-import module html_text_width_v1 from "atto.std/html_text_width_v1";
+import module budget_growth_v2 from "atto.core/budget_growth_v2";
+import module html_text_width_v1 from "atto.core/html_text_width_v1";
 
 fnc reserve_pair(int len, int cap, int lim, int total, int other, int x, int y): int {
   if len < 0 do return -1; fi

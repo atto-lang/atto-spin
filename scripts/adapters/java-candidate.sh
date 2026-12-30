@@ -13,4 +13,15 @@ java_bin="${SPIN_JAVA_BIN:-java}"
 [[ -f "$src/target/classes/dev/oreslang/launcher/OresMain.class" && -s "$src/target/classpath.txt" ]] || {
   echo 'Build the reviewed compiler from clean sources with Maven first' >&2; exit 69;
 }
-exec "$java_bin" --enable-native-access=ALL-UNNAMED -Dpolyglot.engine.WarnInterpreterOnly=false -cp "$src/target/classes:$(cat "$src/target/classpath.txt")" dev.oreslang.launcher.OresMain "$@"
+expected="$(sed -n 's:.*<graalvm.version>\(.*\)</graalvm.version>.*:\1:p' "$src/pom.xml")"
+version="$("$java_bin" -version 2>&1)"
+if [[ -z "$expected" || "$version" != *"GraalVM $expected+"* ]]; then
+  printf 'Performance trial requires GraalVM matching compiler Truffle %s\n%s\n' "$expected" "$version" >&2
+  exit 65
+fi
+classpath="$(cat "$src/target/classpath.txt")"
+if [[ "$classpath" != *"/truffle-runtime/$expected/truffle-runtime-$expected.jar"* ]]; then
+  echo 'Compiler classpath must use the exact pinned Truffle runtime' >&2
+  exit 65
+fi
+exec "$java_bin" --enable-native-access=ALL-UNNAMED -cp "$src/target/classes:$classpath" dev.oreslang.launcher.OresMain "$@"

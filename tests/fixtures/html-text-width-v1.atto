@@ -1,6 +1,6 @@
 // Candidate public imports: real guest execution required.
 import module utf8_width_v1 from "atto.core/utf8_width_v1";
-import module html_text_width_v1 from "atto.std/html_text_width_v1";
+import module html_text_width_v1 from "atto.core/html_text_width_v1";
 
 // Bounded routines preserve first failing assertion and original call order.
 fnc check_part_3(): int {
