@@ -91,11 +91,11 @@ pub define class ProfileDispatcher as
     self.app = take! app;
     self.server = take! server;
   }
-  pub dispatch(self, take! HttpExchange mut request) -> void {
+  pub susp dispatch(self, take! HttpExchange mut request) -> void {
     val int resumed = process.monotonic_ns();
     if request.target eq "/__stop" do
-      request.respond(200, "text/plain", "stop");
-      self.server.shutdown(1000);
+      await request.respond(200, "text/plain", "stop");
+      await self.server.shutdown(1000);
       return;
     fi
     val bool sampled = request.header("X-Profile") eq "yes";
@@ -119,7 +119,7 @@ pub define class ProfileDispatcher as
   pub serve(int lanes) -> Future<void> { return self.server.serve(self, "dispatch", lanes); }
   pub drain() -> Future<void> { return self.server.shutdown(1000); }
   pub counters(): void {
-    stdio.stdout.log("Spin profiling complete; counters follow");
+    stdio.log("Spin profiling complete; counters follow");
     otel.log("spin-profile", "", "", "INFO", "server drained");
     stdio.println("SERVER_COUNTERS");
     stdio.println(self.server.accepted);

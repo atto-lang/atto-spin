@@ -101,7 +101,7 @@ pub susp fnc main(): void {
   loop {
     val request = await server.accept();
     val int resumed = process.monotonic_ns();
-    if server.active > peak do peak = server.active; fi
+    if server.active > peak do set peak <- server.active; fi
     if request.target eq "/__stop" do
       await request.respond(200, "text/plain", "stop");
       break;
@@ -124,7 +124,7 @@ pub susp fnc main(): void {
     fi
   }
   await server.shutdown(1000);
-  stdio.stdout.log("Spin profiling complete; counters follow");
+  stdio.log("Spin profiling complete; counters follow");
   otel.log("spin-profile", "", "", "INFO", "server drained");
   stdio.println("SERVER_COUNTERS");
   stdio.println(server.accepted);

@@ -43,7 +43,7 @@ pub routine main(): void {
   builder.use(new ConsumerHook()).unwrap();
   val text = spin_html.Html.text("<Atto>");
   val page = spin_html.Html.h1(text);
-  if builder.build().is_ok() && page.markup() == "<h1>&lt;Atto&gt;</h1>" do
+  if builder.build().is_ok() && page.markup() eq "<h1>&lt;Atto&gt;</h1>" do
     stdio.println("SPIN_PACKAGE_CONSUMER_PASS");
   fi
   return;
