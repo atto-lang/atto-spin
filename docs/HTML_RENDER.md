@@ -2,7 +2,7 @@
 
 Spin provides a typed, escaped HTML value in `src/render/html.atto` and a
 `spin.render_html` response adapter. On the pinned Java compiler, the
-example uses `define actor` and `define isoactor`. Each handler claims its
+example uses `define actor` and `define isolated actor`. Each handler claims its
 exchange with a single-use `http.claim` token before rendering.
 
 ## Shape and ownership

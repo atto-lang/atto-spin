@@ -17,7 +17,7 @@ define actor SharedReply as
   }
 end
 
-define isoactor PrivateReply as
+define isolated actor PrivateReply as
   susp receive(ActorMail<String> mail): void {
     val request = http.claim(mail.value);
     request.set_header("Server-Timing", request.server_timing);
@@ -61,7 +61,7 @@ define isoactor PrivateReply as
   }
 end
 
-define isoactor BrokenStartup as
+define isolated actor BrokenStartup as
   val int required;
   on_start(): void { return; }
   receive(ActorMail<String> mail): void { self.end(); return; }

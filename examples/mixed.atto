@@ -12,7 +12,7 @@ define actor SharedHello as
   }
 end
 
-define isoactor IsolatedEcho as
+define isolated actor IsolatedEcho as
   susp receive(ActorMail<String> mail): void {
     val request = http.claim(mail.value);
     val body = await request.body_text();

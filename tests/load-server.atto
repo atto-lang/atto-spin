@@ -12,7 +12,7 @@ define actor SharedLoad as
   }
 end
 
-define isoactor IsolatedLoad as
+define isolated actor IsolatedLoad as
   susp receive(ActorMail<String> mail): void {
     val request = http.claim(mail.value);
     request.set_header("X-Actor-Mode", "isolated");

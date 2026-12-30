@@ -17,7 +17,7 @@ define actor SharedHomePage as
   }
 end
 
-define isoactor HomePage as
+define isolated actor HomePage as
   susp receive(ActorMail<String> mail): void {
     val request = http.claim(mail.value);
     request.set_header("X-Actor-Mode", "isolated");

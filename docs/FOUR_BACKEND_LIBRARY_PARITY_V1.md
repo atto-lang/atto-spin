@@ -289,3 +289,7 @@ where inference reported a move. Java accepts `susp receive` and its
 executable `isoactor` spelling. The stronger `define isolated actor`
 declaration still requires compiler-owned arena and sealed-state lowering.
 [Spin migration](https://github.com/atto-lang/atto-spin/pull/21)
+
+### Canonical isolated actor spelling
+
+Current Spin source uses `define isolated actor`. The historical Java execution above was measured on its earlier source revision. The corrected source requires fresh backend qualification.

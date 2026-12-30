@@ -78,13 +78,13 @@ loop {
 }
 ```
 
-Register `define actor` for shared execution or `define isoactor` for isolated
+Register `define actor` for shared execution or `define isolated actor` for isolated
 execution. The declaration determines the route's execution policy. Factories
 reference immutable actor code, not application closures. The actor receives a
 single-use token as `ActorMail<String>` and claims its exchange:
 
 ```atto
-define isoactor Hello as
+define isolated actor Hello as
   susp receive(ActorMail<String> mail): void {
     val request = http.claim(mail.value);
     await request.respond(200, "text/plain", "hello");
@@ -222,4 +222,4 @@ The adapter must execute the actual compiled guest in its own process (use `exec
 
 Use `val` for a stable writable builder or claimed exchange and plain arguments for readonly call loans, such as `builder.get(path, handler)` and `Html.h1(child)`. Use `mut request` for an exclusive call loan and `take! request` to hand ownership to the dispatcher. The December 14 [local binding v2 amendment](https://github.com/atto-lang/atto-spec/blob/main/spec/27-implicit-const-and-const-mut.md) makes local `val` equivalent to `const mut`. The canonical source still declares explicit loan contracts where the current compiler needs them across module and HTTP capability boundaries.
 
-The rendering example (`examples/render.atto`) prints its loopback port at startup and serves the same escaped page at `/page?name=Alice` through an isolated actor and `/page/shared?name=Alice` through a shared-scheduled actor. Both use `susp receive`, claim their own exchange, and create a fresh page through the same imported renderer. Responses report the actor mode in `X-Actor-Mode`. The pinned Java compiler uses `define isoactor` for its executable isolated actor API.
+The rendering example (`examples/render.atto`) prints its loopback port at startup and serves the same escaped page at `/page?name=Alice` through an isolated actor and `/page/shared?name=Alice` through a shared-scheduled actor. Both use `susp receive`, claim their own exchange, and create a fresh page through the same imported renderer. Responses report the actor mode in `X-Actor-Mode`. The examples use the canonical isolated actor declaration.
