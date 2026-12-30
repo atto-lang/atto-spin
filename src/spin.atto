@@ -31,9 +31,9 @@ define pub module spin as
     val http_routing.PathPattern pattern;
     val int pipeline;
     val int contract_id;
-    pub constructor(HttpHandler handler, http_routing.PathPattern pattern, int pipeline, int contract_id) {
-      self.handler = handler;
-      self.pattern = pattern;
+    pub constructor(take! HttpHandler handler, take! http_routing.PathPattern pattern, int pipeline, int contract_id) {
+      self.handler = take! handler;
+      self.pattern = take! pattern;
       self.pipeline = pipeline;
       self.contract_id = contract_id;
     }
@@ -67,10 +67,10 @@ define pub module spin as
     val Array<Binding> bindings;
     val Array<Middleware> middleware;
     val HttpHandler framework_response;
-    pub constructor(http_routing.Router router, Array<Binding> bindings, Array<Middleware> middleware) {
-      self.router = router;
-      self.bindings = bindings;
-      self.middleware = middleware;
+    pub constructor(take! http_routing.Router router, take! Array<Binding> bindings, take! Array<Middleware> middleware) {
+      self.router = take! router;
+      self.bindings = take! bindings;
+      self.middleware = take! middleware;
       self.framework_response = http.handler("spin.FrameworkResponse").pooled(8);
     }
 
@@ -171,31 +171,33 @@ define pub module spin as
       self.router = http_routing.builder();
       val bindings = new Array<Array<Binding>>();
       bindings.add(new Array<Binding>());
-      self.binding_slot = bindings;
+      self.binding_slot = take! bindings;
       val middleware = new Array<Array<Middleware>>();
       middleware.add(new Array<Middleware>());
-      self.middleware_slot = middleware;
+      self.middleware_slot = take! middleware;
     }
 
-    pub use(mut self, Middleware hook) -> Result<bool, String> {
+    pub use(mut self, take! Middleware hook) -> Result<bool, String> {
       if self.built do return Err("builder already consumed"); fi
-      self.middleware_slot.get(0).add(hook);
+      val hooks = borrow! mut self.middleware_slot[0];
+      hooks.add(take! hook);
       return Ok(true);
     }
 
-    pub route(mut self, String method, borrow! http_routing.PathPattern path, HttpHandler handler,
+    pub route(mut self, String method, borrow! http_routing.PathPattern path, take! HttpHandler handler,
               int pipeline, int contract_id, String operation) -> Result<bool, String> {
       if self.built do return Err("builder already consumed"); fi
-      val result = self.router.route(method, path, self.binding_slot.get(0).size, pipeline, contract_id, operation);
+      val result = self.router.route(method, path, self.binding_slot[0].size, pipeline, contract_id, operation);
       if result.is_err() do return Err("invalid or conflicting route"); fi
-      self.binding_slot.get(0).add(new Binding(handler, path.copy(), pipeline, contract_id));
+      val bindings = borrow! mut self.binding_slot[0];
+      bindings.add(new Binding(take! handler, path.copy(), pipeline, contract_id));
       return Ok(true);
     }
-    pub get(mut self, borrow! http_routing.PathPattern path, HttpHandler handler) -> Result<bool, String> {
-      return self.route("GET", path, handler, -1, -1, "");
+    pub get(mut self, borrow! http_routing.PathPattern path, take! HttpHandler handler) -> Result<bool, String> {
+      return self.route("GET", path, take! handler, -1, -1, "");
     }
-    pub post(mut self, borrow! http_routing.PathPattern path, HttpHandler handler) -> Result<bool, String> {
-      return self.route("POST", path, handler, -1, -1, "");
+    pub post(mut self, borrow! http_routing.PathPattern path, take! HttpHandler handler) -> Result<bool, String> {
+      return self.route("POST", path, take! handler, -1, -1, "");
     }
     pub build(mut self) -> Result<Application, String> {
       if self.built do return Err("builder already consumed"); fi
@@ -203,7 +205,7 @@ define pub module spin as
       val router = self.router.build();
       val bindings = self.binding_slot.pop().unwrap();
       val middleware = self.middleware_slot.pop().unwrap();
-      return Ok(new Application(router, bindings, middleware));
+      return Ok(new Application(take! router, take! bindings, take! middleware));
     }
   end
 
