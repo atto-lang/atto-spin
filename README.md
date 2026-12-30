@@ -1,10 +1,6 @@
-> **AI agent instructions (organization-wide):** Before working on code, issues, or pull requests, read and follow the [organization `AGENTS.md`](https://github.com/ores-truffle-oreslang/.github/blob/main/AGENTS.md), including its **merge-first stealth-development policy**. Honor any repository-local `AGENTS.md`, explicit holds, and GitHub-enforced rules.
+# Atto Spin
 
-# oreslang-spin
-
-## AttoLang naming migration (2026-11-18)
-
-**AttoLang** is the new public name for **Oreslang**. This `ores-truffle-oreslang/oreslang-spin` repository is a legacy-named checkout. A one-to-one replacement has **not been verified**; discover current work in [atto-lang](https://github.com/atto-lang) rather than inventing a repository destination. Do not assume that matching project names mean GitHub history, PRs, issues, code or feature completeness has been transferred. The existing project commands and implementation status below refer to this historical checkout.
+Spin dispatches HTTP requests to shared and isolated actors. The mixed example serves `GET /hello` and echoes the exact UTF-8 body of `POST /echo`.
 
 The authoritative language specification is **[atto-spec](https://github.com/atto-lang/atto-spec)** (not old Oreslang README/spec prose); portable test fixtures belong in [atto-platform-conformance](https://github.com/atto-lang/atto-platform-conformance), and portable libraries in [atto-common-source](https://github.com/atto-lang/atto-common-source). The evolving language contracts include canonical `.atto` source, `snake_case` callable names, `borrow!`/`take!`/`copy!`/`copy!!`/`share!`, [implicit borrowing](https://github.com/atto-lang/atto-spec/blob/main/language/implicit-argument-borrow-v1.md), [file/module `define const` with guarded one-time `os.read_env`](https://github.com/atto-lang/atto-spec/blob/main/language/file-module-const-v1.md), and [bitwise `<<<`/`>>>`/`ashr` versus stream `<<`/`>>`](https://github.com/atto-lang/atto-spec/blob/main/language/bitwise-and-stream-operators-v1.md). These are **target rules**, not automatic execution claims for this repo.
 
@@ -18,26 +14,35 @@ matching and native `http` capabilities from `oreslang-source.java` for I/O.
 This is a **draft HTTP/1.1 framework**. Its runtime and router dependencies are
 pinned to tested compiler/router snapshots; it is not a published stable release.
 
-## Run
+## Run the mixed actor example
 
-Use JDK 25 and Maven. Clone the compiler at the SHA in SOURCE_REF and build it:
+Use JDK 25 and Maven. Run from a clean Spin checkout with port 8080 available.
 
 ```sh
-git clone https://github.com/ores-truffle-oreslang/oreslang-source.java.git ../oreslang-source.java
-git -C ../oreslang-source.java checkout "$(cat SOURCE_REF)"
-(cd ../oreslang-source.java && mvn -q -DskipTests package dependency:build-classpath -Dmdep.outputFile=target/classpath.txt)
-git submodule update --init
-export ORESLANG_SOURCE_DIR="$(cd ../oreslang-source.java && pwd)"
-./scripts/compiler.sh --platform=server --allow-net=127.0.0.1:8080 examples/mixed.ores
+git submodule update --init --recursive
+git clone https://github.com/atto-lang/atto-source.java.git ../atto-source.java
+export SPIN_JAVA_CHECKOUT="$(cd ../atto-source.java && pwd -P)"
+export SPIN_JAVA_SHA="$(cat JAVA_SPEC_TIP_REF)"
+git -C "$SPIN_JAVA_CHECKOUT" checkout --detach "$SPIN_JAVA_SHA"
+(cd "$SPIN_JAVA_CHECKOUT" && mvn -q -DskipTests clean package dependency:build-classpath -Dmdep.outputFile=target/classpath.txt)
+export ORESLANG_COMPILER="$PWD/scripts/adapters/java-candidate.sh"
+bash tests/mixed-http.sh
+"$ORESLANG_COMPILER" --platform=server --allow-net=127.0.0.1:8080 examples/mixed.atto
 ```
 
-Set `ORES_JAVA` if the appropriate Java executable is not on PATH. The example
-serves GET `/hello` in a shared actor and POST `/echo` in an isolated actor.
-The application's supervisor calls `server.shutdown(grace_ms)` to drain it.
+The test starts and stops its own guest. The final command leaves the example running. In another terminal run these requests and check the X-Actor-Mode header.
+
+```sh
+curl -i http://127.0.0.1:8080/hello
+curl -i --data-binary 'hello from Atto' http://127.0.0.1:8080/echo
+```
+
+Stop the interactive example with Ctrl+C.
 
 ## Application model
 
-[examples/mixed.ores](examples/mixed.ores) is a complete runnable application.
+See [examples/mixed.atto](examples/mixed.atto) for the current application.
+
 The central registration/dispatch API is:
 
 ```ores
