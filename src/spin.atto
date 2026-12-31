@@ -210,7 +210,7 @@ define pub module spin as
     pub post(mut self, http_routing.PathPattern path, take! HttpHandler handler) -> Result<bool, String> {
       return self.route("POST", path, take! handler, -1, -1, "");
     }
-    pub build() -> Result<Application, String> {
+    pub build(mut self) -> Result<Application, String> {
       if self.built do return Err("builder already consumed"); fi
       set self.built <- true;
       val router = self.router.build();

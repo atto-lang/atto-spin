@@ -174,27 +174,28 @@ and [ownership chapter](https://github.com/atto-lang/atto-spec/blob/main/spec/04
 define these rules.
 
 Class and actor methods receive `self` implicitly, including methods that change
-the object's fields. Omit `mut self` from the parameter list:
+the object's fields. The language does not need `mut self` in the parameter list:
 
 ```atto
-pub build() -> Result<Application, String> {
-  set self.built <- true;
-  // ...
-}
+define class Counter as
+  let int count = 0;
+  pub increment(): void { set self.count <- self.count + 1; return; }
+end
 ```
 
 Declare a receiver only to give it a name other than `self`.
 
-The pinned Java compiler does not apply these defaults everywhere yet, so the
-source keeps two kinds of marker that the language does not need:
+The pinned compilers do not apply these defaults everywhere yet, so the source
+keeps two kinds of marker that the language does not need:
 
-- `Builder.use`, `route`, `get` and `post` declare `mut self`. The compiler
-  infers a writable `self` from a direct field assignment, but not from a change
-  made through a nested object or another method.
-- `alloc_string.valid_utf8(borrow! input)` keeps `borrow!`. Without it the
-  compiler treats the call as a transfer of `input`.
+- Methods that change their object, such as `Builder.route` and `Builder.build`,
+  declare `mut self`. The pinned Java compiler infers a writable `self` only from
+  a direct field assignment. The pinned LLVM, Cranelift and .NET compilers
+  require the declaration.
+- `alloc_string.valid_utf8(borrow! input)` keeps `borrow!`. Without it the pinned
+  Java compiler treats the call as a transfer of `input`.
 
-Remove them when the pin in `JAVA_SPEC_TIP_REF` accepts the plain forms.
+Remove them when every pinned compiler accepts the plain forms.
 
 ## Routes, middleware, and extraction
 
