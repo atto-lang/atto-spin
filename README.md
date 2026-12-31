@@ -145,6 +145,58 @@ Every operation rejects a stale sender or wrong actor. Shared routes still have
 one response writer; sharing arbitrary mutable request objects is not exposed.
 See [docs/OWNERSHIP.md](docs/OWNERSHIP.md) for exact guarantees.
 
+## Passing arguments and receivers
+
+Functions and methods borrow their arguments by default. Write the plain value
+and omit `borrow!`:
+
+```atto
+val title = spin_html.Html.title(text);  // borrows text
+val again = spin_html.Html.title(text);  // text is still usable
+```
+
+`Html.title(borrow! text)` means the same thing, so the marker adds nothing
+there. Write an ownership marker only when the call needs something other than
+the default read-only borrow:
+
+| Call | When to use it |
+| --- | --- |
+| `f(value)` | The default: `f` reads `value` and the caller keeps it |
+| `f(borrow! value)` | `f` declares the parameter `mut`, so it needs exclusive access for the call |
+| `f(take! value)` | `f` declares the parameter `take!` and becomes the owner |
+| `f(share! value)` | Pass a shared handle |
+| `f(copy! value)` | Pass a copy, where the type permits it |
+
+The compiler rejects a plain argument for a `mut` parameter, so
+`hook.handle(borrow! exchange)` keeps its marker: `handle` declares
+`mut HttpExchange`. The [implicit borrowing contract](https://github.com/atto-lang/atto-spec/blob/main/language/implicit-argument-borrow-v1.md)
+and [ownership chapter](https://github.com/atto-lang/atto-spec/blob/main/spec/04-ownership-and-memory.md)
+define these rules.
+
+Class and actor methods receive `self` implicitly, including methods that change
+the object's fields. The language does not need `mut self` in the parameter list:
+
+```atto
+define class Counter as
+  let int count = 0;
+  pub increment(): void { set self.count <- self.count + 1; return; }
+end
+```
+
+Declare a receiver only to give it a name other than `self`.
+
+The pinned compilers do not apply these defaults everywhere yet, so the source
+keeps two kinds of marker that the language does not need:
+
+- Methods that change their object, such as `Builder.route` and `Builder.build`,
+  declare `mut self`. The pinned Java compiler infers a writable `self` only from
+  a direct field assignment. The pinned LLVM, Cranelift and .NET compilers
+  require the declaration.
+- `alloc_string.valid_utf8(borrow! input)` keeps `borrow!`. Without it the pinned
+  Java compiler treats the call as a transfer of `input`.
+
+Remove them when every pinned compiler accepts the plain forms.
+
 ## Routes, middleware, and extraction
 
 `builder.route(method, path, handler, pipeline_id, contract_id, operation_id)`
@@ -293,6 +345,6 @@ The adapter must execute the actual compiled guest in its own process (use `exec
 
 ### Current AttoLang source migration (candidate)
 
-Use `val` for a stable writable builder or claimed exchange and plain arguments for readonly call loans, such as `builder.get(path, handler)` and `Html.h1(child)`. Use `hook.handle(borrow! exchange)` for a temporary loan. The declared `mut HttpExchange` parameter requires exclusive access for that call. Use `take! request` to hand ownership to the dispatcher or terminal response helper. At call sites, `share!` creates a shared handle and `copy!` requests a copy where the type permits it. Keep `mut` on declarations. The December 14 [local binding v2 amendment](https://github.com/atto-lang/atto-spec/blob/main/spec/27-implicit-const-and-const-mut.md) makes local `val` equivalent to `const mut`. In parameter declarations plain reference types express read loans, `mut` permits mutation and `rebind` permits local reassignment. The builder retains explicit `mut self` where it mutably borrows storage. A consuming `take! T` formal and `take! value` argument transfer ownership together, as required by [ownership and memory](https://github.com/atto-lang/atto-spec/blob/main/spec/04-ownership-and-memory.md).
+Follow [Passing arguments and receivers](#passing-arguments-and-receivers) for ownership markers. Use `val` for a stable writable builder or claimed exchange. The December 14 [local binding v2 amendment](https://github.com/atto-lang/atto-spec/blob/main/spec/27-implicit-const-and-const-mut.md) makes local `val` equivalent to `const mut`. In parameter declarations, `mut` permits writes through the reference and `rebind` permits reassignment of the parameter itself.
 
 The rendering example (`examples/render.atto`) prints its loopback port at startup and serves the same escaped page at `/page?name=Alice` through an isolated actor and `/page/shared?name=Alice` through a shared-scheduled actor. Both use `susp receive`, claim their own exchange, and create a fresh page through the same imported renderer. Responses report the actor mode in `X-Actor-Mode`. The examples use the canonical isolated actor declaration.

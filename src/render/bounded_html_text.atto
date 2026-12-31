@@ -39,7 +39,7 @@ define pub module bounded_html_text as
     pub size() -> int { return self.bytes.size; }
     pub byte_copy(int index) -> int {
       if index < 0 || index >= self.bytes.size do return -1; fi
-      return copy_octet(borrow! self.bytes, index).unwrap_or(-1);
+      return copy_octet(self.bytes, index).unwrap_or(-1);
     }
 
     // No suspension or exported mutable views. False leaves receiver intact.
@@ -65,7 +65,7 @@ define pub module bounded_html_text as
       }
       val Array<int> staged = new Array<int>();
       for (let int i = 0; i < old; set i++) {
-        staged.add(copy_octet(borrow! self.bytes, i).unwrap());
+        staged.add(copy_octet(self.bytes, i).unwrap());
       }
       for (let int i = 0; i < input.size; set i++) {
         emit_octet(borrow! staged, input.get_copy(i).unwrap());

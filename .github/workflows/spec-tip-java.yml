@@ -5,6 +5,8 @@ on:
       - 'JAVA_SPEC_TIP_REF'
       - 'SPEC_TIP_REF'
       - '.gitmodules'
+      - '.atto.pkg.toml'
+      - 'verification/**'
       - 'dependencies/**'
       - 'src/**'
       - 'examples/**'
