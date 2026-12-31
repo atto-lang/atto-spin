@@ -189,13 +189,11 @@ forms above declare the same method, `name_of_mtd` with one argument, and a clas
 declare only one of them. `name_of_mtd()` and `name_of_mtd(int foo)` are different
 overloads. Constructors do not take a receiver.
 
-The pinned compilers require `mut self` on the six methods here that change their
-object: `Builder.use`, `route`, `get`, `post` and `build`, and
-`TextBuffer.append_text`. The pinned Java compiler does not parse a renamed receiver
-such as `(mut this)` yet, and it allows only one constructor per class.
+The compiler works out from the body whether a method changes its object, so no method
+here writes `mut self`. Calling a method that does, such as `Builder.route`, still needs a
+writable builder. An interface method has no body, so it says `mut self` when it may write.
 
-The pinned Java compiler also needs `borrow!` in `alloc_string.valid_utf8(borrow! input)`.
-Without it the compiler treats the call as a transfer of `input`.
+Java, LLVM and Cranelift allow only one constructor per class for now.
 
 ## Routes, middleware, and extraction
 
