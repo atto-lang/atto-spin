@@ -36,12 +36,13 @@ grep -Eq '^(openjdk|java) version "25([.+" ]|$)' <<< "$version" || exit 65
 maven_options=(-q -DskipTests)
 if "$compiler_tests"; then
   maven_options=(
-    -Dtest=FormalDirectedBorrowTest,AttoImportedModuleClassGuestTest,StdioLogAndSpreadTest,SpinScalarPolicyGuestTest,AllocStringLinkedGuestTest,AuditCallReceiverLoanTest,TrapResultSemanticsTest,NativeHttpTest
+    -Dtest=FormalDirectedBorrowTest,AttoImportedModuleClassGuestTest,StdioLogAndSpreadTest,SpinScalarPolicyGuestTest,AllocStringLinkedGuestTest,AuditCallReceiverLoanTest,TrapResultSemanticsTest,NativeHttpTest,InferredReceiverWritesTest,RenamedReceiverTest
     -DfailIfNoTests=true
   )
 fi
 (cd "$src" && mvn -B -ntp "${maven_options[@]}" clean package \
   org.apache.maven.plugins:maven-dependency-plugin:3.7.0:build-classpath -Dmdep.outputFile=target/classpath.txt)
+(cd "$src" && sh scripts/build-native-thread.sh)
 if "$compiler_tests"; then
   python3 - "$src/target/surefire-reports" <<'PY'
 import sys
@@ -65,6 +66,10 @@ suites = {
     ),
     "AllocStringLinkedGuestTest": (1, {"strictUtf8AndOwnedAppendExecuteActualLibrary"}),
     "AuditCallReceiverLoanTest": (12, set()),
+    "InferredReceiverWritesTest": (
+        6, {"importersSeeAWriteTwoFilesAway", "anHttpHandlerStaysReadOnly"}
+    ),
+    "RenamedReceiverTest": (9, {"anyIdentifierNamesTheReceiver", "aMethodHasOneReceiver"}),
     "TrapResultSemanticsTest": (1, {"suspendedIfConditionFailureRunsCatchAndFinallyOnce"}),
     "runtime.NativeHttpTest": (
         4,

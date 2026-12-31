@@ -12,12 +12,12 @@ The older `BACKENDS.json` and `scripts/check-backend.py` describe the original l
 
 ## Java / Truffle
 
-Use JDK 25 and Maven. Build a clean compiler checkout at `SOURCE_REF`:
+Use JDK 25, Maven and a C compiler. Build a clean compiler checkout at `SOURCE_REF`:
 
 ```sh
 git -C ../oreslang-source.java fetch origin
 git -C ../oreslang-source.java checkout --detach "$(cat SOURCE_REF)"
-(cd ../oreslang-source.java && mvn -q -DskipTests package dependency:build-classpath -Dmdep.outputFile=target/classpath.txt)
+(cd ../oreslang-source.java && mvn -q -DskipTests package dependency:build-classpath -Dmdep.outputFile=target/classpath.txt && sh scripts/build-native-thread.sh)
 export ORESLANG_SOURCE_DIR="$(cd ../oreslang-source.java && pwd)"
 # Optional: export ORES_JAVA=/absolute/path/to/jdk-25/bin/java
 python3 scripts/check-backend.py java

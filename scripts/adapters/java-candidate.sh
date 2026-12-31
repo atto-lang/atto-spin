@@ -15,7 +15,8 @@ java_bin="${SPIN_JAVA_BIN:-java}"
 }
 expected="$(sed -n 's:.*<graalvm.version>\(.*\)</graalvm.version>.*:\1:p' "$src/pom.xml")"
 version="$("$java_bin" -version 2>&1)"
-if [[ -z "$expected" || "$version" != *"GraalVM $expected+"* ]]; then
+# Oracle GraalVM and GraalVM CE of the same release carry the same Truffle version.
+if [[ -z "$expected" || ( "$version" != *"GraalVM $expected+"* && "$version" != *"GraalVM CE $expected+"* ) ]]; then
   printf 'The Java candidate adapter requires GraalVM %s, the Truffle version the compiler pins. Found:\n%s\n' "$expected" "$version" >&2
   exit 65
 fi
@@ -24,4 +25,12 @@ if [[ "$classpath" != *"/truffle-runtime/$expected/truffle-runtime-$expected.jar
   echo 'Compiler classpath must use the exact pinned Truffle runtime' >&2
   exit 65
 fi
-exec "$java_bin" --enable-native-access=ALL-UNNAMED -cp "$src/target/classes:$classpath" dev.oreslang.launcher.OresMain "$@"
+# Actor state lives in native memory, so the guest cannot start without this library.
+native_library=""
+for candidate in "$src"/target/native/liboresthread.{so,dylib}; do
+  [[ -f "$candidate" ]] && native_library="$candidate"
+done
+[[ -n "$native_library" ]] || {
+  echo 'Build the native actor library in the compiler checkout with: sh scripts/build-native-thread.sh' >&2; exit 69;
+}
+exec "$java_bin" --enable-native-access=ALL-UNNAMED "-Dores.thread.native.path=$native_library" -cp "$src/target/classes:$classpath" dev.oreslang.launcher.OresMain "$@"

@@ -21,7 +21,7 @@ pinned to compiler, router, and telemetry snapshots; it is not a published stabl
 
 ## Run the mixed actor example
 
-Check [native application CI](.github/workflows/native-spin.yml) for the three AOT adapters. The Java commands below use the pinned JVM compiler candidate. Use a matching GraalVM JDK 25 and Maven from a clean Spin checkout. The server binds an available loopback port and prints its number.
+Check [native application CI](.github/workflows/native-spin.yml) for the three AOT adapters. The Java commands below use the pinned JVM compiler candidate. Use a matching GraalVM JDK 25, Maven and a C compiler from a clean Spin checkout. The C compiler builds the library that holds actor state; without it an actor cannot start. The server binds an available loopback port and prints its number.
 
 ```sh
 git submodule update --init --recursive
@@ -29,7 +29,7 @@ git clone https://github.com/atto-lang/atto-source.java.git ../atto-source.java
 export SPIN_JAVA_CHECKOUT="$(cd ../atto-source.java && pwd -P)"
 export SPIN_JAVA_SHA="$(cat JAVA_SPEC_TIP_REF)"
 git -C "$SPIN_JAVA_CHECKOUT" checkout --detach "$SPIN_JAVA_SHA"
-(cd "$SPIN_JAVA_CHECKOUT" && mvn -q -DskipTests clean package dependency:build-classpath -Dmdep.outputFile=target/classpath.txt)
+(cd "$SPIN_JAVA_CHECKOUT" && mvn -q -DskipTests clean package dependency:build-classpath -Dmdep.outputFile=target/classpath.txt && sh scripts/build-native-thread.sh)
 export ORESLANG_COMPILER="$PWD/scripts/adapters/java-candidate.sh"
 bash tests/mixed-http.sh
 "$ORESLANG_COMPILER" --platform=server --allow-net=127.0.0.1:0 examples/mixed.atto
@@ -189,13 +189,11 @@ forms above declare the same method, `name_of_mtd` with one argument, and a clas
 declare only one of them. `name_of_mtd()` and `name_of_mtd(int foo)` are different
 overloads. Constructors do not take a receiver.
 
-The pinned compilers require `mut self` on the six methods here that change their
-object: `Builder.use`, `route`, `get`, `post` and `build`, and
-`TextBuffer.append_text`. The pinned Java compiler does not parse a renamed receiver
-such as `(mut this)` yet, and it allows only one constructor per class.
+The compiler works out from the body whether a method changes its object, so no method
+here writes `mut self`. Calling a method that does, such as `Builder.route`, still needs a
+writable builder. An interface method has no body, so it says `mut self` when it may write.
 
-The pinned Java compiler also needs `borrow!` in `alloc_string.valid_utf8(borrow! input)`.
-Without it the compiler treats the call as a transfer of `input`.
+Java, LLVM and Cranelift allow only one constructor per class for now.
 
 ## Routes, middleware, and extraction
 
