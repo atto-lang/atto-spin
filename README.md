@@ -77,6 +77,17 @@ same-incarnation reentrancy, typed unary response, four-worker bounded reuse and
 graceful server shutdown. It must pass on actual compiled application sources
 before these profiles earn backend verification.
 
+## Borrowing from two owners
+
+The [route budget example](examples/route_budget.atto) selects between a route override and
+the server default. Both inputs use `lt=budget` because either can supply the result. The
+caller reads an integer before handing off a request. No view goes into an actor message. The
+guest exits with `4`, the number of default read chunks in the upload budget.
+
+Run this standalone example with a compiler that supports the
+[named lifetime syntax](https://github.com/atto-lang/atto-spec/blob/6c0d0d0c635c2bd10efd3206b806289c95d13928/spec/27-inferred-lifetimes.md).
+The `lt!` binder is part of the signature. Ordinary calls infer their loans.
+
 ## Package use
 
 Declare the local Spin checkout as a dependency in the consuming application's

@@ -85,7 +85,7 @@ while IFS= read -r -d '' path; do
   esac
 done < "$inventory"
 [[ $modules -gt 0 && $programs -gt 0 ]] || die 'empty source inventory'
-for required in tests/builder_contracts_20261101.atto tests/html_render.atto tests/server.atto verification/html_text.atto; do
+for required in examples/route_budget.atto tests/builder_contracts_20261101.atto tests/html_render.atto tests/server.atto verification/html_text.atto; do
   git ls-files --error-unmatch -- "$required" >/dev/null || die "missing required fixture: $required"
 done
 run "$adapter" --platform=server "$root/tests/builder_contracts_20261101.atto"
@@ -97,6 +97,11 @@ alloc_output="$(run "$adapter" --platform=server "$root/tests/budget_growth_v2.a
 printf 'ALLOC_BUDGET_SCALAR_GUEST_PASS\n'
 render_output="$(run "$adapter" --platform=server "$root/tests/html_render.atto")"
 [[ $render_output == HTML_RENDER_OK ]] || die 'HTML golden output differs'
+budget_status=0
+run "$adapter" --platform=server "$root/examples/route_budget.atto" || budget_status=$?
+[[ $budget_status -eq 4 ]] || die "route budget guest returned $budget_status, expected 4"
+printf "%s\n" "ROUTE_BUDGET_GUEST_PASS=4"
+
 text_status=0
 run "$adapter" --platform=server "$root/verification/html_text.atto" || text_status=$?
 [[ $text_status -eq 42 ]] || die "HTML text guest returned $text_status, expected 42"
