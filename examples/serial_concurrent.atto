@@ -1,0 +1,90 @@
+import module spin from "../src/spin.atto";
+import module http_routing from pkg "@atto-lang.http.routing/routing";
+
+// The receive permit is held across suspension. State is accessed under
+// scoped loans even though serial receives cannot overlap.
+define serial actor SerialEcho as
+  state {
+    let int active = 0;
+    let int started = 0;
+    let int peak = 0;
+  }
+
+  susp receive(ActorMail<String> mail): void using state.read, state.write {
+    val request = http.claim(mail.value);
+    val body = await request.body_text();
+    val sequence = self.handle_state(critical-write |s| -> {
+      set s.active <- s.active + 1;
+      set s.started <- s.started + 1;
+      if s.active > s.peak do set s.peak <- s.active; fi
+      return s.started;
+    });
+    await sleep(250ms);
+    val peak = self.handle_state(critical-write |s| -> {
+      set s.active <- s.active - 1;
+      return s.peak;
+    });
+    request.set_header("X-Actor-Mode", "serial");
+    request.set_header("X-Receive-Sequence", to_string(sequence));
+    request.set_header("X-Receive-Peak", to_string(peak));
+    val Future<void> response = spin.text(take! request, 200, body);
+    await response;
+    return;
+  }
+end
+
+// Ordinary actors permit overlapping logical receives across suspension.
+// Each invocation owns its own request and locals. The critical-write loan
+// excludes conflicting state accesses and ends before the timer suspension.
+define actor ConcurrentEcho as
+  state {
+    let int active = 0;
+    let int started = 0;
+    let int peak = 0;
+  }
+
+  susp receive(ActorMail<String> mail): void using state.read, state.write {
+    val request = http.claim(mail.value);
+    val body = await request.body_text();
+    val sequence = self.handle_state(critical-write |s| -> {
+      set s.active <- s.active + 1;
+      set s.started <- s.started + 1;
+      if s.active > s.peak do set s.peak <- s.active; fi
+      return s.started;
+    });
+    await sleep(250ms);
+    val peak = self.handle_state(critical-write |s| -> {
+      set s.active <- s.active - 1;
+      return s.peak;
+    });
+    request.set_header("X-Actor-Mode", "concurrent");
+    request.set_header("X-Receive-Sequence", to_string(sequence));
+    request.set_header("X-Receive-Peak", to_string(peak));
+    val Future<void> response = spin.text(take! request, 200, body);
+    await response;
+    return;
+  }
+end
+
+pub susp fnc main(): void {
+  val builder = spin.builder();
+  val serial = http_routing.path("/serial", Array.of(http_routing.literal("serial")));
+  val concurrent = http_routing.path("/concurrent", Array.of(http_routing.literal("concurrent")));
+  // One worker per route: increasing sequence numbers establish that the
+  // overlapping receives came from one actor, independently of carrier count.
+  builder.post(serial, http.handler("SerialEcho").pooled(1)).unwrap();
+  builder.post(concurrent, http.handler("ConcurrentEcho").pooled(1)).unwrap();
+  val app = builder.build().unwrap();
+  val server = http.listen("127.0.0.1", 0, 128, 1048576, 30000);
+  stdio.println(server.port);
+  loop {
+    val request = await server.accept();
+    if request.target eq "/__stop" do
+      await request.respond(200, "text/plain", "stop");
+      break;
+    fi
+    app.dispatch(take! request);
+  }
+  await server.shutdown(1000);
+  return;
+}
