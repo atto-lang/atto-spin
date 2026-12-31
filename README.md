@@ -186,7 +186,8 @@ Do not put the receiver in the argument list, as in `(mut self, int foo)`. Write
 out only to use a name other than `self`, or where a compiler requires it. The
 pinned compilers require `mut self` on the six methods here that change their
 object: `Builder.use`, `route`, `get`, `post` and `build`, and
-`TextBuffer.append_text`.
+`TextBuffer.append_text`. The pinned Java compiler does not parse a renamed
+receiver such as `(mut this)` yet, so Spin does not use one.
 
 The pinned Java compiler also needs `borrow!` in `alloc_string.valid_utf8(borrow! input)`.
 Without it the compiler treats the call as a transfer of `input`.
