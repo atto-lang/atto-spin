@@ -55,7 +55,7 @@ define pub module bounded_html_text as
       val int transient_remaining = budget - old - old;
       if transient_remaining < remaining do set remaining <- transient_remaining; fi
       if input.size > remaining do return false; fi
-      if !alloc_string.valid_utf8(input) do return false; fi
+      if !alloc_string.valid_utf8(borrow! input) do return false; fi
       let int need = 0;
       for (let int i = 0; i < input.size; set i++) {
         val int octet = input.get_copy(i).unwrap_or(-1);
