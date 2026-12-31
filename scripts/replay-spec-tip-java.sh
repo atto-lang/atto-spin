@@ -42,6 +42,7 @@ if "$compiler_tests"; then
 fi
 (cd "$src" && mvn -B -ntp "${maven_options[@]}" clean package \
   org.apache.maven.plugins:maven-dependency-plugin:3.7.0:build-classpath -Dmdep.outputFile=target/classpath.txt)
+(cd "$src" && sh scripts/build-native-thread.sh)
 if "$compiler_tests"; then
   python3 - "$src/target/surefire-reports" <<'PY'
 import sys

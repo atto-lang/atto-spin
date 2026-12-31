@@ -8,7 +8,15 @@ mkdir -p "$tmp/compiler-source" "$tmp/router" "$tmp/otel" "$tmp/project/scripts"
 git -C "$tmp/compiler-source" init -q
 printf 'compiler source\n' > "$tmp/compiler-source/tracked"
 printf 'target/\n' > "$tmp/compiler-source/.gitignore"
-git -C "$tmp/compiler-source" add tracked .gitignore
+mkdir -p "$tmp/compiler-source/scripts"
+cat > "$tmp/compiler-source/scripts/build-native-thread.sh" <<'NATIVE'
+#!/usr/bin/env sh
+set -eu
+[ "${MOCK_NATIVE_FAIL:-0}" != 1 ] || exit 78
+mkdir -p target/native
+printf 'mock library\n' > target/native/liboresthread.so
+NATIVE
+git -C "$tmp/compiler-source" add tracked .gitignore scripts
 git -C "$tmp/compiler-source" -c user.name=Audit -c user.email=audit@example.invalid commit -qm init
 ref="$(git -C "$tmp/compiler-source" rev-parse HEAD)"
 git -C "$tmp/router" init -q
@@ -64,6 +72,7 @@ if [[ "${1:-}" == '-version' ]]; then
   exit 0
 fi
 [[ "$*" == *"dev.oreslang.launcher.OresMain"* ]] || exit 80
+[[ "$*" == *"-Dores.thread.native.path="*"/target/native/liboresthread.so"* ]] || exit 81
 echo 'mock launcher reached'
 JAVA
 chmod +x "$tmp/fake-java"
@@ -113,6 +122,9 @@ mkdir -p "$tmp/compiler-source/nested"
 export ORESLANG_SOURCE_DIR="$tmp/compiler-source/nested"
 expect_failure 'Compiler must be its own Git checkout root'
 export ORESLANG_SOURCE_DIR="$tmp/compiler-source"
+if missing_library="$(run_launcher 2>&1)"; then echo 'Launcher accepted a compiler without its native library' >&2; exit 1; fi
+[[ "$missing_library" == *'Build the native actor library'* ]] || { echo "Wrong missing-library message: $missing_library" >&2; exit 1; }
+(cd "$tmp/compiler-source" && sh scripts/build-native-thread.sh)
 [[ "$(run_launcher)" == 'mock launcher reached' ]] || { echo 'Pinned launcher did not execute' >&2; exit 1; }
 printf 'invalid\n' > "$tmp/project/SOURCE_REF"
 expect_failure 'Invalid SOURCE_REF'
@@ -236,6 +248,10 @@ fi
 }
 if MOCK_MAVEN_FAIL=1 run_native_mock > /dev/null 2>&1; then
   echo 'Native acceptance ignored compiler rebuild failure' >&2
+  exit 1
+fi
+if MOCK_NATIVE_FAIL=1 run_native_mock > /dev/null 2>&1; then
+  echo 'Native acceptance ignored a native library build failure' >&2
   exit 1
 fi
 echo 'Spin clean compiler rebuild orchestration mocks: PASS (not native execution)'

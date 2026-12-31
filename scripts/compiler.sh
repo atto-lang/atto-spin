@@ -9,5 +9,14 @@ if [[ ! -f "$source_dir/target/classpath.txt" ]]; then
   echo 'Build core with: mvn -q -DskipTests package dependency:build-classpath -Dmdep.outputFile=target/classpath.txt' >&2
   exit 69
 fi
-exec "$java_bin" --enable-native-access=ALL-UNNAMED \
+# Actor state lives in native memory, so the guest cannot start without this library.
+native_library=""
+for candidate in "$source_dir"/target/native/liboresthread.{so,dylib}; do
+  [[ -f "$candidate" ]] && native_library="$candidate"
+done
+if [[ -z "$native_library" ]]; then
+  echo 'Build the native actor library in the compiler checkout with: sh scripts/build-native-thread.sh' >&2
+  exit 69
+fi
+exec "$java_bin" --enable-native-access=ALL-UNNAMED "-Dores.thread.native.path=$native_library" \
   -cp "$source_dir/target/classes:$(cat "$source_dir/target/classpath.txt")" dev.oreslang.launcher.OresMain "$@"

@@ -31,6 +31,7 @@ command -v mvn >/dev/null 2>&1 || {
   cd "$source_dir"
   mvn -B -ntp -q -DskipTests clean package dependency:build-classpath \
     -Dmdep.outputFile=target/classpath.txt
+  sh scripts/build-native-thread.sh
 )
 [[ -d "$source_dir/target/classes" && ! -L "$source_dir/target/classes" ]] || {
   echo 'No fresh compiler classes generated' >&2
