@@ -19,7 +19,7 @@ define pub module spin as
       val request = http.claim(mail.value);
       val String operation = request.operation_id;
       val int status = operation eq "spin.404" ? 404 : operation eq "spin.414" ? 414 : operation eq "spin.204" ? 204 : operation eq "spin.405" ? 405 : 500;
-      val String body = status == 404 ? "Not Found" : status == 414 ? "URI Too Long" : status == 204 ? "" : status == 405 ? "Method Not Allowed" : "Internal Server Error";
+      val String body = status eq 404 ? "Not Found" : status eq 414 ? "URI Too Long" : status eq 204 ? "" : status eq 405 ? "Method Not Allowed" : "Internal Server Error";
       request.set_header("X-Spin-Responder", "actor");
       await request.respond(status, "text/plain; charset=utf-8", body);
       return;
@@ -45,10 +45,10 @@ define pub module spin as
       val int count = self.pattern.size();
       for (let int i = 0; i < count; set i++) {
         val segment = self.pattern.segment_at(i);
-        if segment.kind == 1 do
+        if segment.kind eq 1 do
           val String parameter_value = exchange.path_at(i);
           exchange.add_param(segment.value, parameter_value);
-        elif segment.kind == 2 do
+        elif segment.kind eq 2 do
           for (let int j = i; j < exchange.path_size; set j++) {
             val String parameter_value = exchange.path_at(j);
             exchange.add_param(segment.value, parameter_value);
@@ -213,17 +213,20 @@ define pub module spin as
   end
 
   pub fnc require_param(HttpExchange request, String name) -> Result<String, String> {
-    if request.param_size(name) != 1 do return Err("expected one path parameter: " + name); fi
+    if request.param_size(name) neq 1 do return Err("expected one path parameter: " + name); fi
     val String value = request.param(name);
-    return value eq "" ? Err("empty path parameter: " + name) : Ok(value);
+    if value eq "" do return Err("empty path parameter: " + name); fi
+    return Ok(value);
   }
   pub fnc require_query(HttpExchange request, String name) -> Result<String, String> {
     val String value = request.query(name);
-    return value eq "" ? Err("missing or empty query parameter: " + name) : Ok(value);
+    if value eq "" do return Err("missing or empty query parameter: " + name); fi
+    return Ok(value);
   }
   pub fnc require_header(HttpExchange request, String name) -> Result<String, String> {
     val String value = request.header(name);
-    return value eq "" ? Err("missing or empty header: " + name) : Ok(value);
+    if value eq "" do return Err("missing or empty header: " + name); fi
+    return Ok(value);
   }
 
   pub fnc builder() -> Builder { return new Builder(); }

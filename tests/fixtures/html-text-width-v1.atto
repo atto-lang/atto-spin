@@ -4,10 +4,10 @@ import namespace html_text_width_v1 from core.html_text_width_v1;
 
 // Bounded routines preserve first failing assertion and original call order.
 fnc check_part_3(): int {
-  if html_text_width_v1.checked_step(0, -1, 65) != -1 do return 25; fi
-  if html_text_width_v1.checked_step(0, 8, -1) != -1 do return 26; fi
-  if html_text_width_v1.checked_step(9223372036854775806, 9223372036854775807, 65) != 9223372036854775807 do return 27; fi
-  if html_text_width_v1.checked_step(9223372036854775806, 9223372036854775807, 38) != -1 do return 28; fi
+  if html_text_width_v1.checked_step(0, -1, 65) neq -1 do return 25; fi
+  if html_text_width_v1.checked_step(0, 8, -1) neq -1 do return 26; fi
+  if html_text_width_v1.checked_step(9223372036854775806, 9223372036854775807, 65) neq 9223372036854775807 do return 27; fi
+  if html_text_width_v1.checked_step(9223372036854775806, 9223372036854775807, 38) neq -1 do return 28; fi
   if utf8_width_v1.is_octet(-1) do return 29; fi
   if !utf8_width_v1.is_octet(255) do return 30; fi
   if utf8_width_v1.is_octet(256) do return 31; fi
@@ -15,37 +15,37 @@ fnc check_part_3(): int {
 }
 
 fnc check_part_2(): int {
-  if html_text_width_v1.octet_width(39) != 5 do return 17; fi
-  if html_text_width_v1.octet_width(60) != 4 do return 18; fi
-  if html_text_width_v1.octet_width(62) != 4 do return 19; fi
-  if html_text_width_v1.octet_width(255) != 1 do return 20; fi
-  if html_text_width_v1.octet_width(256) != -1 do return 21; fi
-  if html_text_width_v1.checked_step(7, 13, 34) != 13 do return 22; fi
-  if html_text_width_v1.checked_step(7, 12, 34) != -1 do return 23; fi
-  if html_text_width_v1.checked_step(-1, 4, 65) != -1 do return 24; fi
+  if html_text_width_v1.octet_width(39) neq 5 do return 17; fi
+  if html_text_width_v1.octet_width(60) neq 4 do return 18; fi
+  if html_text_width_v1.octet_width(62) neq 4 do return 19; fi
+  if html_text_width_v1.octet_width(255) neq 1 do return 20; fi
+  if html_text_width_v1.octet_width(256) neq -1 do return 21; fi
+  if html_text_width_v1.checked_step(7, 13, 34) neq 13 do return 22; fi
+  if html_text_width_v1.checked_step(7, 12, 34) neq -1 do return 23; fi
+  if html_text_width_v1.checked_step(-1, 4, 65) neq -1 do return 24; fi
   return check_part_3();
 }
 
 fnc check_part_1(): int {
-  if utf8_width_v1.scalar_width(57343) != -1 do return 9; fi
-  if utf8_width_v1.scalar_width(57344) != 3 do return 10; fi
-  if utf8_width_v1.scalar_width(65536) != 4 do return 11; fi
-  if utf8_width_v1.scalar_width(1114111) != 4 do return 12; fi
-  if utf8_width_v1.scalar_width(1114112) != -1 do return 13; fi
-  if html_text_width_v1.octet_width(0) != 3 do return 14; fi
-  if html_text_width_v1.octet_width(34) != 6 do return 15; fi
-  if html_text_width_v1.octet_width(38) != 5 do return 16; fi
+  if utf8_width_v1.scalar_width(57343) neq -1 do return 9; fi
+  if utf8_width_v1.scalar_width(57344) neq 3 do return 10; fi
+  if utf8_width_v1.scalar_width(65536) neq 4 do return 11; fi
+  if utf8_width_v1.scalar_width(1114111) neq 4 do return 12; fi
+  if utf8_width_v1.scalar_width(1114112) neq -1 do return 13; fi
+  if html_text_width_v1.octet_width(0) neq 3 do return 14; fi
+  if html_text_width_v1.octet_width(34) neq 6 do return 15; fi
+  if html_text_width_v1.octet_width(38) neq 5 do return 16; fi
   return check_part_2();
 }
 
 pub fnc main(): int {
-  if utf8_width_v1.scalar_width(-1) != -1 do return 1; fi
-  if utf8_width_v1.scalar_width(0) != 1 do return 2; fi
-  if utf8_width_v1.scalar_width(127) != 1 do return 3; fi
-  if utf8_width_v1.scalar_width(128) != 2 do return 4; fi
-  if utf8_width_v1.scalar_width(2047) != 2 do return 5; fi
-  if utf8_width_v1.scalar_width(2048) != 3 do return 6; fi
-  if utf8_width_v1.scalar_width(55295) != 3 do return 7; fi
-  if utf8_width_v1.scalar_width(55296) != -1 do return 8; fi
+  if utf8_width_v1.scalar_width(-1) neq -1 do return 1; fi
+  if utf8_width_v1.scalar_width(0) neq 1 do return 2; fi
+  if utf8_width_v1.scalar_width(127) neq 1 do return 3; fi
+  if utf8_width_v1.scalar_width(128) neq 2 do return 4; fi
+  if utf8_width_v1.scalar_width(2047) neq 2 do return 5; fi
+  if utf8_width_v1.scalar_width(2048) neq 3 do return 6; fi
+  if utf8_width_v1.scalar_width(55295) neq 3 do return 7; fi
+  if utf8_width_v1.scalar_width(55296) neq -1 do return 8; fi
   return check_part_1();
 }

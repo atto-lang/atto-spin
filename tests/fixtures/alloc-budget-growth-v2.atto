@@ -2,21 +2,21 @@
 import namespace budget_growth_v2 from core.budget_growth_v2;
 
 pub fnc main(): int {
-  if budget_growth_v2.plan(0, 0, 0, 0, 0) != 0 do return 1; fi
-  if budget_growth_v2.plan(0, 0, 1, 8, 8) != 1 do return 2; fi
-  if budget_growth_v2.plan(3, 8, 5, 16, 8) != 8 do return 3; fi
-  if budget_growth_v2.plan(8, 8, 1, 32, 24) != 16 do return 4; fi
-  if budget_growth_v2.plan(8, 8, 1, 32, 17) != 9 do return 5; fi
-  if budget_growth_v2.plan(8, 8, 1, 32, 20) != 12 do return 6; fi
-  if budget_growth_v2.plan(8, 8, 1, 32, 16) != -1 do return 7; fi
-  if budget_growth_v2.plan(8, 8, 1, 8, 32) != -1 do return 8; fi
-  if budget_growth_v2.plan(8, 8, 1, 10, 30) != 10 do return 9; fi
-  if budget_growth_v2.plan(-1, 8, 1, 32, 32) != -1 do return 10; fi
-  if budget_growth_v2.plan(9, 8, 1, 32, 32) != -1 do return 11; fi
-  if budget_growth_v2.plan(8, 8, -1, 32, 32) != -1 do return 12; fi
-  if budget_growth_v2.plan(8, 8, 0, 7, 32) != -1 do return 13; fi
-  if budget_growth_v2.plan(8, 8, 0, 32, 7) != -1 do return 14; fi
-  if budget_growth_v2.plan(9223372036854775807, 9223372036854775807, 1, 9223372036854775807, 9223372036854775807) != -1 do return 15; fi
-  if budget_growth_v2.plan(9223372036854775806, 9223372036854775806, 1, 9223372036854775807, 9223372036854775807) != -1 do return 16; fi
+  if budget_growth_v2.plan(0, 0, 0, 0, 0) neq 0 do return 1; fi
+  if budget_growth_v2.plan(0, 0, 1, 8, 8) neq 1 do return 2; fi
+  if budget_growth_v2.plan(3, 8, 5, 16, 8) neq 8 do return 3; fi
+  if budget_growth_v2.plan(8, 8, 1, 32, 24) neq 16 do return 4; fi
+  if budget_growth_v2.plan(8, 8, 1, 32, 17) neq 9 do return 5; fi
+  if budget_growth_v2.plan(8, 8, 1, 32, 20) neq 12 do return 6; fi
+  if budget_growth_v2.plan(8, 8, 1, 32, 16) neq -1 do return 7; fi
+  if budget_growth_v2.plan(8, 8, 1, 8, 32) neq -1 do return 8; fi
+  if budget_growth_v2.plan(8, 8, 1, 10, 30) neq 10 do return 9; fi
+  if budget_growth_v2.plan(-1, 8, 1, 32, 32) neq -1 do return 10; fi
+  if budget_growth_v2.plan(9, 8, 1, 32, 32) neq -1 do return 11; fi
+  if budget_growth_v2.plan(8, 8, -1, 32, 32) neq -1 do return 12; fi
+  if budget_growth_v2.plan(8, 8, 0, 7, 32) neq -1 do return 13; fi
+  if budget_growth_v2.plan(8, 8, 0, 32, 7) neq -1 do return 14; fi
+  if budget_growth_v2.plan(9223372036854775807, 9223372036854775807, 1, 9223372036854775807, 9223372036854775807) neq -1 do return 15; fi
+  if budget_growth_v2.plan(9223372036854775806, 9223372036854775806, 1, 9223372036854775807, 9223372036854775807) neq -1 do return 16; fi
   return 0;
 }

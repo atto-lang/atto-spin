@@ -14,7 +14,7 @@ define actor SharedReply as
     request.set_header("X-Actor-Mode", "shared");
     val request_id_header = request.request_id;
     request.set_header("X-Request-Id", request_id_header);
-    if count != 1 do request.abort(); self.end(); return; fi
+    if count neq 1 do request.abort(); self.end(); return; fi
     val Future<void> response = spin.text(take! request, 200, "shared");
     await response;
     self.end();
@@ -36,7 +36,7 @@ define isolated actor PrivateReply as
       await request.start(200, "application/octet-stream");
       loop {
         val Array<int> chunk = await request.read_chunk(32);
-        if chunk.size == 0 do break; fi
+        if chunk.size eq 0 do break; fi
         await request.write_bytes(chunk);
       }
       await request.finish();
@@ -94,7 +94,7 @@ define class Headers implements spin.Middleware as
       request.set_header("Access-Control-Allow-Origin", "https://example.test");
       request.set_header("Vary", "Origin");
     fi
-    if request.pipeline_id == 7 && request.header("Authorization") neq "Bearer test" do
+    if request.pipeline_id eq 7 && request.header("Authorization") neq "Bearer test" do
       request.respond(401, "text/plain", "Unauthorized");
       return false;
     fi
