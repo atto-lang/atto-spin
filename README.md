@@ -173,29 +173,23 @@ The compiler rejects a plain argument for a `mut` parameter, so
 and [ownership chapter](https://github.com/atto-lang/atto-spec/blob/main/spec/04-ownership-and-memory.md)
 define these rules.
 
-Class and actor methods receive `self` implicitly, including methods that change
-the object's fields. The language does not need `mut self` in the parameter list:
+A method receives `self` implicitly. When you write the receiver, give it its own
+parentheses before the arguments:
 
 ```atto
-define class Counter as
-  let int count = 0;
-  pub increment(): void { set self.count <- self.count + 1; return; }
-end
+name_of_mtd(int foo) -> void { }             // implicit self
+name_of_mtd(mut self)(int foo) -> void { }   // the same receiver, written out
+name_of_mtd(mut this)(int foo) -> void { }   // the receiver is named this
 ```
 
-Declare a receiver only to give it a name other than `self`.
+Do not put the receiver in the argument list, as in `(mut self, int foo)`. Write it
+out only to use a name other than `self`, or where a compiler requires it. The
+pinned compilers require `mut self` on the six methods here that change their
+object: `Builder.use`, `route`, `get`, `post` and `build`, and
+`TextBuffer.append_text`.
 
-The pinned compilers do not apply these defaults everywhere yet, so the source
-keeps two kinds of marker that the language does not need:
-
-- Methods that change their object, such as `Builder.route` and `Builder.build`,
-  declare `mut self`. The pinned Java compiler infers a writable `self` only from
-  a direct field assignment. The pinned LLVM, Cranelift and .NET compilers
-  require the declaration.
-- `alloc_string.valid_utf8(borrow! input)` keeps `borrow!`. Without it the pinned
-  Java compiler treats the call as a transfer of `input`.
-
-Remove them when every pinned compiler accepts the plain forms.
+The pinned Java compiler also needs `borrow!` in `alloc_string.valid_utf8(borrow! input)`.
+Without it the compiler treats the call as a transfer of `input`.
 
 ## Routes, middleware, and extraction
 

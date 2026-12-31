@@ -187,14 +187,14 @@ define pub module spin as
       self.middleware_slot = take! middleware;
     }
 
-    pub use(mut self, take! Middleware hook) -> Result<bool, String> {
+    pub use(mut self)(take! Middleware hook) -> Result<bool, String> {
       if self.built do return Err("builder already consumed"); fi
       val hooks = borrow! mut self.middleware_slot[0];
       hooks.add(take! hook);
       return Ok(true);
     }
 
-    pub route(mut self, String method, http_routing.PathPattern path, take! HttpHandler handler,
+    pub route(mut self)(String method, http_routing.PathPattern path, take! HttpHandler handler,
               int pipeline, int contract_id, String operation) -> Result<bool, String> {
       if self.built do return Err("builder already consumed"); fi
       val int binding_index = self.binding_slot[0].size;
@@ -204,13 +204,13 @@ define pub module spin as
       bindings.add(new Binding(take! handler, path.copy(), pipeline, contract_id));
       return Ok(true);
     }
-    pub get(mut self, http_routing.PathPattern path, take! HttpHandler handler) -> Result<bool, String> {
+    pub get(mut self)(http_routing.PathPattern path, take! HttpHandler handler) -> Result<bool, String> {
       return self.route("GET", path, take! handler, -1, -1, "");
     }
-    pub post(mut self, http_routing.PathPattern path, take! HttpHandler handler) -> Result<bool, String> {
+    pub post(mut self)(http_routing.PathPattern path, take! HttpHandler handler) -> Result<bool, String> {
       return self.route("POST", path, take! handler, -1, -1, "");
     }
-    pub build(mut self) -> Result<Application, String> {
+    pub build(mut self)() -> Result<Application, String> {
       if self.built do return Err("builder already consumed"); fi
       set self.built <- true;
       val router = self.router.build();
