@@ -2,13 +2,19 @@
 
 Spin dispatches HTTP requests to shared and isolated actors. The mixed example serves `GET /hello` and echoes the exact UTF-8 body of `POST /echo`.
 
-The authoritative language specification is **[atto-spec](https://github.com/atto-lang/atto-spec)** (not old Oreslang README/spec prose); portable test fixtures belong in [atto-platform-conformance](https://github.com/atto-lang/atto-platform-conformance), and portable libraries in [atto-common-source](https://github.com/atto-lang/atto-common-source). The evolving language contracts include canonical `.atto` source, `snake_case` callable names, `borrow!`/`take!`/`copy!`/`copy!!`/`share!`, [implicit borrowing](https://github.com/atto-lang/atto-spec/blob/main/language/implicit-argument-borrow-v1.md), [file/module `define const` with guarded one-time `os.read_env`](https://github.com/atto-lang/atto-spec/blob/main/language/file-module-const-v1.md), and [bitwise `<<<`/`>>>`/`ashr` versus stream `<<`/`>>`](https://github.com/atto-lang/atto-spec/blob/main/language/bitwise-and-stream-operators-v1.md). These are **target rules**, not automatic execution claims for this repo.
+The authoritative language specification is **[atto-spec](https://github.com/atto-lang/atto-spec)** (not old AttoLang README/spec prose); portable test fixtures belong in [atto-platform-conformance](https://github.com/atto-lang/atto-platform-conformance), and portable libraries in [atto-common-source](https://github.com/atto-lang/atto-common-source). The evolving language contracts include canonical `.atto` source, `snake_case` callable names, `borrow!`/`take!`/`copy!`/`copy!!`/`share!`, [implicit borrowing](https://github.com/atto-lang/atto-spec/blob/main/language/implicit-argument-borrow-v1.md), [file/module `define const` with guarded one-time `os.read_env`](https://github.com/atto-lang/atto-spec/blob/main/language/file-module-const-v1.md), and [bitwise `<<<`/`>>>`/`ashr` versus stream `<<`/`>>`](https://github.com/atto-lang/atto-spec/blob/main/language/bitwise-and-stream-operators-v1.md). These are **target rules**, not automatic execution claims for this repo.
 
 Treat historical `.ores` fixtures, `oreslang-*` commands, package IDs, ABIs and examples below as compatibility instructions until verified changes supersede them. No Python project tooling/tests; prefer Rust support tooling. Compiler/runtime support and parity require exact source SHA/tree, target/toolchain, executed positive and negative guest tests; host-only or zero-step CI is **not executed** evidence.
+
+This AttoLang HTTP framework dispatches each matched request to a shared
+actor or isolated actor. Handlers use fresh actors by default; opt-in pools reuse
+workers across requests. It uses `oreslang-http-routing` for route
+matching and native `http` capabilities from `oreslang-source.java` for I/O.
 
 Handlers use fresh actors by default. Opt-in pools reuse workers across
 requests. The application links the declared `@atto-lang.http.routing`
 package for route matching and uses Atto's hosted `http` capabilities for I/O.
+
 
 This is a **draft HTTP/1.1 framework**. Its runtime and router dependencies are
 pinned to compiler, router, and telemetry snapshots; it is not a published stable release.
@@ -203,6 +209,8 @@ bash scripts/ci-native.sh
 ORESLANG_COMPILER="$PWD/scripts/compiler.sh" python3 scripts/benchmark.py
 ```
 
+Tests require clean compiler/router checkouts at exact pins and execute native
+AttoLang, not a compiler test double.
 The Java tests execute the Atto guest on the JVM and require clean compiler and dependency checkouts at the pinned revisions.
 The launcher also rejects compiler revisions differing from `SOURCE_REF`, dirty
 compiler or dependency trees, modified/staged/untracked Spin application sources,
@@ -210,7 +218,7 @@ any worktree or index substitution of the committed `SOURCE_REF` blob, and
 router and telemetry submodule pointers that differ from the committed `HEAD` gitlink
 (including index-only substitutions). The
 `bash scripts/test-preflight.sh` regression uses local mock repositories; it
-checks preflight logic, **not** Oreslang guest execution. These checks establish
+checks preflight logic, **not** AttoLang guest execution. These checks establish
 source checkout admission, not provenance of prebuilt Java class files or a
 successful native CI run. Record exact run/job/step evidence separately. [docs/VALIDATION.md](docs/VALIDATION.md)
 records local checks and CI activation requirements; [docs/BENCHMARK.md](docs/BENCHMARK.md) records the baseline.
