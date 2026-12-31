@@ -173,21 +173,26 @@ The compiler rejects a plain argument for a `mut` parameter, so
 and [ownership chapter](https://github.com/atto-lang/atto-spec/blob/main/spec/04-ownership-and-memory.md)
 define these rules.
 
-A method receives `self` implicitly. When you write the receiver, give it its own
-parentheses before the arguments:
+A method receives `self` implicitly. When you write the receiver, prefer to give it
+its own parentheses before the arguments:
 
 ```atto
-name_of_mtd(int foo) -> void { }             // implicit self
+name_of_mtd(int foo) -> void { }             // preferred: implicit self
 name_of_mtd(mut self)(int foo) -> void { }   // the same receiver, written out
 name_of_mtd(mut this)(int foo) -> void { }   // the receiver is named this
 ```
 
-Do not put the receiver in the argument list, as in `(mut self, int foo)`. Write it
-out only to use a name other than `self`, or where a compiler requires it. The
-pinned compilers require `mut self` on the six methods here that change their
+`name_of_mtd(mut self, int foo)` is also valid, but not preferred.
+
+The receiver is not an argument, so it does not count toward overloading. All of the
+forms above declare the same method, `name_of_mtd` with one argument, and a class can
+declare only one of them. `name_of_mtd()` and `name_of_mtd(int foo)` are different
+overloads. Constructors do not take a receiver.
+
+The pinned compilers require `mut self` on the six methods here that change their
 object: `Builder.use`, `route`, `get`, `post` and `build`, and
-`TextBuffer.append_text`. The pinned Java compiler does not parse a renamed
-receiver such as `(mut this)` yet, so Spin does not use one.
+`TextBuffer.append_text`. The pinned Java compiler does not parse a renamed receiver
+such as `(mut this)` yet, and it allows only one constructor per class.
 
 The pinned Java compiler also needs `borrow!` in `alloc_string.valid_utf8(borrow! input)`.
 Without it the compiler treats the call as a transfer of `input`.
