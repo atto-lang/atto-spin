@@ -247,6 +247,11 @@ def run_trial(args, concurrency, mode, env, output):
             thread.join(timeout=3)
             if process.returncode != 0:
                 raise RuntimeError(f"guest exited {process.returncode}")
+            if not args.backend or args.backend[0] == "java":
+                stderr.flush()
+                log = (output / (tag + ".stderr.log")).read_text(errors="replace")
+                if "fallback runtime that does not support runtime compilation" in log:
+                    raise RuntimeError("Java trial used Truffle interpreter fallback")
             runtime = read_runtime_counters(stdout)
             (output / (tag + ".runtime.json")).write_text(json.dumps(runtime, indent=2) + "\n")
             failed = violations(result, runtime, args.pool_size, mode)

@@ -2,21 +2,26 @@
 
 Spin dispatches HTTP requests to shared and isolated actors. The mixed example serves `GET /hello` and echoes the exact UTF-8 body of `POST /echo`.
 
-The authoritative language specification is **[atto-spec](https://github.com/atto-lang/atto-spec)** (not old Oreslang README/spec prose); portable test fixtures belong in [atto-platform-conformance](https://github.com/atto-lang/atto-platform-conformance), and portable libraries in [atto-common-source](https://github.com/atto-lang/atto-common-source). The evolving language contracts include canonical `.atto` source, `snake_case` callable names, `borrow!`/`take!`/`copy!`/`copy!!`/`share!`, [implicit borrowing](https://github.com/atto-lang/atto-spec/blob/main/language/implicit-argument-borrow-v1.md), [file/module `define const` with guarded one-time `os.read_env`](https://github.com/atto-lang/atto-spec/blob/main/language/file-module-const-v1.md), and [bitwise `<<<`/`>>>`/`ashr` versus stream `<<`/`>>`](https://github.com/atto-lang/atto-spec/blob/main/language/bitwise-and-stream-operators-v1.md). These are **target rules**, not automatic execution claims for this repo.
+The authoritative language specification is **[atto-spec](https://github.com/atto-lang/atto-spec)** (not old AttoLang README/spec prose); portable test fixtures belong in [atto-platform-conformance](https://github.com/atto-lang/atto-platform-conformance), and portable libraries in [atto-common-source](https://github.com/atto-lang/atto-common-source). The evolving language contracts include canonical `.atto` source, `snake_case` callable names, `borrow!`/`take!`/`copy!`/`copy!!`/`share!`, [implicit borrowing](https://github.com/atto-lang/atto-spec/blob/main/language/implicit-argument-borrow-v1.md), [file/module `define const` with guarded one-time `os.read_env`](https://github.com/atto-lang/atto-spec/blob/main/language/file-module-const-v1.md), and [bitwise `<<<`/`>>>`/`ashr` versus stream `<<`/`>>`](https://github.com/atto-lang/atto-spec/blob/main/language/bitwise-and-stream-operators-v1.md). These are **target rules**, not automatic execution claims for this repo.
 
 Treat historical `.ores` fixtures, `oreslang-*` commands, package IDs, ABIs and examples below as compatibility instructions until verified changes supersede them. No Python project tooling/tests; prefer Rust support tooling. Compiler/runtime support and parity require exact source SHA/tree, target/toolchain, executed positive and negative guest tests; host-only or zero-step CI is **not executed** evidence.
 
-An Oreslang HTTP framework that dispatches each matched request to a shared
+This AttoLang HTTP framework dispatches each matched request to a shared
 actor or isolated actor. Handlers use fresh actors by default; opt-in pools reuse
 workers across requests. It uses `oreslang-http-routing` for route
 matching and native `http` capabilities from `oreslang-source.java` for I/O.
 
+Handlers use fresh actors by default. Opt-in pools reuse workers across
+requests. The application links the declared `@atto-lang.http.routing`
+package for route matching and uses Atto's hosted `http` capabilities for I/O.
+
+
 This is a **draft HTTP/1.1 framework**. Its runtime and router dependencies are
-pinned to tested compiler/router snapshots; it is not a published stable release.
+pinned to compiler, router, and telemetry snapshots; it is not a published stable release.
 
 ## Run the mixed actor example
 
-Use JDK 25 and Maven. Run from a clean Spin checkout. The server binds an available loopback port and prints its number.
+Check [native application CI](.github/workflows/native-spin.yml) for the three AOT adapters. The Java commands below use the pinned JVM compiler candidate. Use a matching GraalVM JDK 25 and Maven from a clean Spin checkout. The server binds an available loopback port and prints its number.
 
 ```sh
 git submodule update --init --recursive
@@ -39,6 +44,67 @@ curl -i --data-binary 'hello from Atto' "http://127.0.0.1:$PORT/echo"
 
 Stop the interactive example with Ctrl+C.
 
+## Actor profiles
+
+| Example | Profile | Route and behavior |
+| --- | --- | --- |
+| [mixed.atto](examples/mixed.atto) | Shared | `GET /hello`, fresh actor per request on the shared scheduler |
+| [mixed.atto](examples/mixed.atto) | Isolated | `POST /echo`, exact body echo in an isolated execution domain |
+| [serial_concurrent.atto](examples/serial_concurrent.atto) | Serial | `POST /serial`, one live receive across suspension |
+| [serial_concurrent.atto](examples/serial_concurrent.atto) | Concurrent | `POST /concurrent`, overlapping live receives in one ordinary actor |
+| [unary_http.atto](examples/unary_http.atto) | Unary HTTP | `POST /unary`, returns a typed owned `HttpResponse` |
+| [pooled_http.atto](examples/pooled_http.atto) | Pooled | `POST /pooled`, reuse up to four workers with independent guarded state |
+
+The last three example files target the current actor, timer, state, and unary
+reply contracts in [atto-spec](https://github.com/atto-lang/atto-spec). LLVM, Cranelift and .NET exercised all six profiles on Spin `6906d26`.
+The [native workflow](.github/workflows/native-spin.yml) reruns them for each change.
+The [Java workflow](.github/workflows/spec-tip-java.yml) exercises the same sources on the JVM.
+All request-specific data stays local to each
+receive. The serial and concurrent routes use one worker each, with monotonically
+increasing per-actor response sequence numbers and a guarded in-flight receive
+counter. A concurrent peak greater than one establishes simultaneous logical
+invocations even on one physical carrier.
+
+With an admitted server compiler adapter:
+
+```sh
+bash tests/mixed-http.sh
+bash tests/actor-profiles-http.sh
+```
+
+The unary actor declaration is also preserved byte for byte in
+`verification/http_unary_actor.atto` for native hosted-receive ABI replay.
+`verification/http_text_actor.atto` is a historical direct-field compatibility
+fixture used for native runtime and performance receipts. The application and
+pooled actor tests use sealed state guards.
+
+The second test checks UTF-8 body echo, one-live-receive serial behavior,
+same-incarnation reentrancy, typed unary response, four-worker bounded reuse and
+graceful server shutdown. It must pass on actual compiled application sources
+before these profiles earn backend verification.
+
+## Package use
+
+Declare the local Spin checkout as a dependency in the consuming application's
+`.atto.pkg.toml`.
+
+```toml
+[dependencies]
+"@atto-lang.web.spin" = { path = "dependencies/spin" }
+```
+
+Import the public application and HTML namespaces through their declared exports.
+
+```atto
+import module spin from pkg "@atto-lang.web.spin/spin";
+import module spin_html from pkg "@atto-lang.web.spin/html";
+```
+
+The router and telemetry packages resolve through Spin's own declared path
+dependencies. Middleware implementations name `spin.Middleware`. The portable
+suite executes a separate package consumer with these imports and the actual
+HTML factory and builder API.
+
 ## Application model
 
 See [examples/mixed.atto](examples/mixed.atto) for the current application.
@@ -47,23 +113,23 @@ The central registration/dispatch API is:
 
 ```atto
 val builder = spin.builder();
-val path = http_routing.path("/hello", arr[http_routing.literal("hello")]);
+val path = http_routing.path("/hello", Array.of(http_routing.literal("hello")));
 builder.get(path, http.handler("SharedHello")).unwrap();
 val app = builder.build().unwrap();
 val server = http.listen("127.0.0.1", 0, 128, 1048576, 30000);
 loop {
   val request = await server.accept();
-  app.dispatch(borrow! request);
+  app.dispatch(take! request);
 }
 ```
 
-Register `define actor` for shared execution or `define isoactor` for isolated
+Register `define actor` for shared execution or `define isolated actor` for isolated
 execution. The declaration determines the route's execution policy. Factories
 reference immutable actor code, not application closures. The actor receives a
 single-use token as `ActorMail<String>` and claims its exchange:
 
 ```atto
-define isoactor Hello as
+define isolated actor Hello as
   susp receive(ActorMail<String> mail): void {
     val request = http.claim(mail.value);
     await request.respond(200, "text/plain", "hello");
@@ -79,6 +145,46 @@ Every operation rejects a stale sender or wrong actor. Shared routes still have
 one response writer; sharing arbitrary mutable request objects is not exposed.
 See [docs/OWNERSHIP.md](docs/OWNERSHIP.md) for exact guarantees.
 
+## Passing arguments and receivers
+
+Functions and methods borrow their arguments by default. Write the plain value
+and omit `borrow!`:
+
+```atto
+val title = spin_html.Html.title(text);  // borrows text
+val again = spin_html.Html.title(text);  // text is still usable
+```
+
+`Html.title(borrow! text)` means the same thing, so the marker adds nothing
+there. Write an ownership marker only when the call needs something other than
+the default read-only borrow:
+
+| Call | When to use it |
+| --- | --- |
+| `f(value)` | The default: `f` reads `value` and the caller keeps it |
+| `f(borrow! value)` | `f` declares the parameter `mut`, so it needs exclusive access for the call |
+| `f(take! value)` | `f` declares the parameter `take!` and becomes the owner |
+| `f(share! value)` | Pass a shared handle |
+| `f(copy! value)` | Pass a copy, where the type permits it |
+
+The compiler rejects a plain argument for a `mut` parameter, so
+`hook.handle(borrow! exchange)` keeps its marker: `handle` declares
+`mut HttpExchange`. The [implicit borrowing contract](https://github.com/atto-lang/atto-spec/blob/main/language/implicit-argument-borrow-v1.md)
+and [ownership chapter](https://github.com/atto-lang/atto-spec/blob/main/spec/04-ownership-and-memory.md)
+define these rules.
+
+Class and actor methods receive `self` implicitly, including methods that change
+the object's fields. Omit `mut self` from the parameter list:
+
+```atto
+pub build() -> Result<Application, String> {
+  set self.built <- true;
+  // ...
+}
+```
+
+Declare a receiver only to give it a name other than `self`.
+
 ## Routes, middleware, and extraction
 
 `builder.route(method, path, handler, pipeline_id, contract_id, operation_id)`
@@ -87,7 +193,7 @@ Static, parameter, and wildcard matching, strict slash handling, HEAD fallback,
 OPTIONS, 404, 405, and Allow synthesis come from the router.
 
 `builder.use(hook)` registers supervisor middleware. The canonical `.atto`
-API accepts an owned implementation of `Middleware` from `src/spin.atto`.
+API accepts an owned implementation of `spin.Middleware` from the public Spin module.
 Each `handle(mut HttpExchange request): bool` call borrows the exchange
 exclusively for that invocation. Historical `.ores` callers use the
 `Fnc<bool(borrow HttpExchange)>` registration API.
@@ -95,7 +201,8 @@ Hooks run in registration order after routing metadata/captures are attached,
 including for framework-generated errors and OPTIONS. On an unmatched request,
 `operation_id` is set **before** middleware to `spin.404`, `spin.405`,
 `spin.414`, or `spin.204` (automatic OPTIONS), with pipeline/contract IDs
-set to -1. Middleware must apply any global security policy independently of
+set to -1. A request path with a decoded `.` or `..` segment is malformed: it
+gets HTTP 400 before any hook runs, like invalid UTF-8. Middleware must apply any global security policy independently of
 route-specific metadata; no route match does not imply authorization.
 Return true to continue;
 return false after scheduling a response to stop dispatch. A hook returning
@@ -115,9 +222,18 @@ schema validation and JSON decoding use the application's serialization library;
 contract_id is preserved for selecting it. No validation is implied merely by
 setting a contract ID.
 
-`spin.text`, `html`, `json`, and `redirect` return Future<void>. The JSON helper
-expects already serialized JSON. With current cross-file inference, annotate a
-helper's result before awaiting it, as the example does. Native respond/start/
+`spin.text`, `spin.html`, `spin.render_html`, `spin.json` and `spin.redirect`
+consume the claimed exchange. Finish reading the body and setting headers
+before transferring the request. Await the returned future for completion.
+The actor can no longer read the request or send another response.
+
+```atto
+val Future<void> response = spin.text(take! request, 200, body);
+await response;
+```
+
+Middleware borrows the exchange with `mut` so the dispatcher can continue
+after the hook returns. The JSON helper expects serialized JSON. Native respond/start/
 write/finish support UTF-8 responses; respond_bytes/read_chunk/write_bytes support
 binary bodies and streaming with bounded chunks and one pending I/O operation.
 The test app demonstrates CORS headers, auth, wildcard captures, binary echo,
@@ -134,20 +250,21 @@ ORESLANG_COMPILER="$PWD/scripts/compiler.sh" python3 scripts/benchmark.py
 ```
 
 Tests require clean compiler/router checkouts at exact pins and execute native
-Oreslang, not a compiler test double.
+AttoLang, not a compiler test double.
+The Java tests execute the Atto guest on the JVM and require clean compiler and dependency checkouts at the pinned revisions.
 The launcher also rejects compiler revisions differing from `SOURCE_REF`, dirty
-compiler/router trees, modified/staged/untracked Spin application sources,
+compiler or dependency trees, modified/staged/untracked Spin application sources,
 any worktree or index substitution of the committed `SOURCE_REF` blob, and
-router submodule pointers that differ from the committed `HEAD` gitlink
+router and telemetry submodule pointers that differ from the committed `HEAD` gitlink
 (including index-only substitutions). The
 `bash scripts/test-preflight.sh` regression uses local mock repositories; it
-checks preflight logic, **not** Oreslang guest execution. These checks establish
+checks preflight logic, **not** AttoLang guest execution. These checks establish
 source checkout admission, not provenance of prebuilt Java class files or a
 successful native CI run. Record exact run/job/step evidence separately. [docs/VALIDATION.md](docs/VALIDATION.md)
 records local checks and CI activation requirements; [docs/BENCHMARK.md](docs/BENCHMARK.md) records the baseline.
 [docs/PROGRESS.md](docs/PROGRESS.md) tracks the fifteen implementation steps.
 
-The first backend is JDK HTTP/1.1. TLS termination, HTTP/2, WebSockets, multipart,
+The current verified Java JVM candidate uses JDK HTTP/1.1. TLS termination, HTTP/2, WebSockets, multipart,
 compression, JSON codecs, and signed cookies are outside this draft. Request
 limits and JVM-wide parser/connection defaults are described in the runtime's
 HTTP_SERVER.md; they must be configured before JDK HTTP server initialization
@@ -158,21 +275,35 @@ when embedding in another host. No automatic handler retry is performed.
 See [the compiler compatibility contract](docs/BACKENDS.md) for pinned Java/LLVM
 revisions, reproducible checks, and unsupported features.
 
+The [native application parity workflow](.github/workflows/native-spin.yml)
+builds exact public LLVM, Cranelift, and .NET compiler trees. Both native Rust
+compiler lanes link the same pinned native runtime. Each lane checks the source
+inventory, executes the independent package consumer and router goldens, then
+runs the real HTTP, rendering, mixed-actor, six-profile, and profiled/sustained
+pool suites on one and four configured shared carriers. The workflow preserves
+source revisions, native object or NativeAOT build receipts, and executed guest
+logs for review. It runs on pull requests, main updates and manual dispatch.
+The pinned Java acceptance workflows remain separate.
+
+For a local compiler built from the same exact checkout, use
+`scripts/replay-native-portable.sh BACKEND SPIN_SHA COMPILER_DIR COMPILER_SHA
+ABSOLUTE_ADAPTER RECEIPT_DIR` with the corresponding compiler adapter and cache
+variables configured as in `scripts/ci-native-portable.sh`. The fixed-workload
+pooled checks validate worker identity, sampled telemetry and retirement;
+controlled comparative performance uses the separate sustained workload below.
+
 ## Reusable workers and sustained load
 
 See [reusable request actors](docs/REUSABLE_ACTORS.md) for
 `http.handler("Worker").pooled(32)` and three-minute keep-alive load tests.
 
-## Repository ownership and migration (2026-11-08)
+## Repository ownership
 
-**AttoLang** is the current public language; this code is still maintained under `ores-truffle-oreslang/oreslang-spin` in the original Oreslang organization. Preserve working `.ores` files, repo naming and package/CLI compatibility until an independently tested change migrates them.
-
-- **Owns:** web framework/integration experiments for AttoLang and guest execution contracts.
-- **Not this repository:** production multi-tenant cloud management.
-- **Code ownership:** [atto-lang](https://github.com/atto-lang) is the destination for language semantics, core/std, compilers, developer tools, libraries and demos. [atto-co](https://github.com/atto-co) independently owns managed infrastructure, tenancy, identity, billing and production deployments. A separate `atto-*` repo is not by itself a verified Git transfer or equivalent source tree.
-- **Proposed migration, not authorization:** existing repository into `atto-lang/oreslang-spin` with original name, history and numeric GitHub ID; no first-wave direct move into `atto-co`. A later production product spinout requires its own approval.
-
-**Repository transfer playbook:** coordinate in [issue #26](https://github.com/ores-truffle-oreslang/.github/issues/26) and review [private migration draft #25](https://github.com/ores-truffle-oreslang/.github/pull/25). Capture stable numeric ID, exact head SHA/tree, PRs, releases, packages, GitHub Pages, dependencies, branch/ruleset protections, Actions runners, secrets, App/webhook grants and rollback plan. Require explicit source and target administrators plus independent security reviewer. Never export/mirror private sources as a shortcut. After an actual GitHub ownership transfer, verify unchanged ID/history/tree, re-bind security controls and run exact-head CI. A job with `steps=[]` or `steps=null` is `NOT_EXECUTED`, and host/reference results do not prove compiled AttoLang guest or production HTTP execution.
+Spin is maintained at [atto-lang/atto-spin](https://github.com/atto-lang/atto-spin).
+Use canonical `.atto` sources and the declared package dependencies for new
+applications. Historical `.ores` fixtures and earlier benchmark receipts remain
+available for compatibility and reproducibility. Managed production deployments
+and tenancy are owned by [atto-co](https://github.com/atto-co).
 
 ## Typed HTML rendering (experimental)
 
@@ -202,8 +333,6 @@ The adapter must execute the actual compiled guest in its own process (use `exec
 
 ### Current AttoLang source migration (candidate)
 
-Use a plain parameter for read-only access, `mut` for access that can modify the referenced value, and `rebind` only for reassignment of the parameter itself. Keep `borrow!`, `take!`, `share!`, and `copy!` at call sites or in expressions.
+Follow [Passing arguments and receivers](#passing-arguments-and-receivers) for ownership markers. Use `val` for a stable writable builder or claimed exchange. The December 14 [local binding v2 amendment](https://github.com/atto-lang/atto-spec/blob/main/spec/27-implicit-const-and-const-mut.md) makes local `val` equivalent to `const mut`. In parameter declarations, `mut` permits writes through the reference and `rebind` permits reassignment of the parameter itself.
 
-For example, `Html.h1(child)` reads the child. In `app.dispatch(borrow! request)`, the `mut HttpExchange` parameter makes the loan exclusive for the synchronous call. The dispatcher forwards the loan to middleware. Once a handler takes over the response, the caller must not reuse the exchange. A borrowed exchange cannot cross a suspension.
-
-The rendering example (`examples/render.atto`) prints its loopback port at startup and serves the same escaped page at `/page?name=Alice` through an isolated actor and `/page/shared?name=Alice` through a shared-scheduled actor. Both use `susp receive`, claim their own exchange, and create a fresh page through the same imported renderer. Responses report the actor mode in `X-Actor-Mode`. The pinned Java compiler uses `define isoactor` for its executable isolated actor API.
+The rendering example (`examples/render.atto`) prints its loopback port at startup and serves the same escaped page at `/page?name=Alice` through an isolated actor and `/page/shared?name=Alice` through a shared-scheduled actor. Both use `susp receive`, claim their own exchange, and create a fresh page through the same imported renderer. Responses report the actor mode in `X-Actor-Mode`. The examples use the canonical isolated actor declaration.

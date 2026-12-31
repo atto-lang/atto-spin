@@ -1,8 +1,8 @@
 schema_version = "1"
 
 [project]
-name = "oreslang-spin"
-version = "0.1.0-draft"
+name = "atto-spin"
+version = "0.1.0"
 root = "."
 
 [package]
@@ -16,6 +16,14 @@ version = "0.1.0"
 [source]
 roots = ["src", "examples", "tests", "verification"]
 import_paths = []
+
+[namespaces]
+spin = "src/spin.atto"
+html = "src/render/html.atto"
+
+[exports]
+spin = "spin"
+html = "html"
 
 [entrypoints]
 main = "examples/mixed.atto"

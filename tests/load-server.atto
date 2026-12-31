@@ -5,18 +5,20 @@ define actor SharedLoad as
   susp receive(ActorMail<String> mail): void {
     val request = http.claim(mail.value);
     request.set_header("X-Actor-Mode", "shared");
-    request.set_header("Server-Timing", request.server_timing);
+    val server_timing_header = request.server_timing;
+    request.set_header("Server-Timing", server_timing_header);
     await request.respond(200, "text/plain", "ok\n");
     self.end();
     return;
   }
 end
 
-define isoactor IsolatedLoad as
+define isolated actor IsolatedLoad as
   susp receive(ActorMail<String> mail): void {
     val request = http.claim(mail.value);
     request.set_header("X-Actor-Mode", "isolated");
-    request.set_header("Server-Timing", request.server_timing);
+    val server_timing_header = request.server_timing;
+    request.set_header("Server-Timing", server_timing_header);
     await request.respond(200, "text/plain", "ok\n");
     self.end();
     return;
@@ -25,8 +27,8 @@ end
 
 pub susp fnc main(): void {
   val builder = spin.builder();
-  val shared = http_routing.path("/shared", arr[http_routing.literal("shared")]);
-  val isolated = http_routing.path("/isolated", arr[http_routing.literal("isolated")]);
+  val shared = http_routing.path("/shared", Array.of(http_routing.literal("shared")));
+  val isolated = http_routing.path("/isolated", Array.of(http_routing.literal("isolated")));
   builder.get(shared, http.handler("SharedLoad")).unwrap();
   builder.get(isolated, http.handler("IsolatedLoad")).unwrap();
   val app = builder.build().unwrap();
@@ -35,12 +37,12 @@ pub susp fnc main(): void {
   let int peak = 0;
   loop {
     val request = await server.accept();
-    if server.active > peak do peak = server.active; fi
-    if request.target == "/__stop" do
+    if server.active > peak do set peak <- server.active; fi
+    if request.target eq "/__stop" do
       await request.respond(200, "text/plain", "stop");
       break;
     fi
-    app.dispatch(borrow! request);
+    app.dispatch(take! request);
   }
   await server.shutdown(1000);
   stdio.println("SERVER_COUNTERS");

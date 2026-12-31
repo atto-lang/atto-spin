@@ -2,30 +2,54 @@ import module spin from "../src/spin.atto";
 import module http_routing from pkg "@atto-lang.http.routing/routing";
 
 define actor SharedLoad as
-  let String identity = "";
-  let bool reused = false;
-  susp receive(ActorMail<String> mail): void {
-    if self.identity == "" do self.identity = process.unique_id(); fi
+  state {
+    let String identity = "";
+    let bool reused = false;
+  }
+  on_start(): void using state.write {
+    val identity = process.unique_id();
+    self.handle_state(critical-write |s| -> {
+      set s.identity <- identity;
+    });
+  }
+  susp receive(ActorMail<String> mail): void using state.read, state.write {
     val request = http.claim(mail.value);
+    val identity = self.handle_state(critical-read |s| -> copy!! s.identity);
+    val reused = self.handle_state(critical-write |s| -> {
+      val previous = s.reused;
+      set s.reused <- true;
+      return previous;
+    });
     request.set_header("X-Actor-Mode", "shared");
-    request.set_header("X-Worker", self.identity);
-    request.set_header("X-Reused", self.reused ? "yes" : "no");
-    self.reused = true;
+    request.set_header("X-Worker", identity);
+    request.set_header("X-Reused", reused ? "yes" : "no");
     await request.respond(200, "text/plain", "ok\n");
     return;
   }
 end
 
-define isoactor IsolatedLoad as
-  let String identity = "";
-  let bool reused = false;
-  susp receive(ActorMail<String> mail): void {
-    if self.identity == "" do self.identity = process.unique_id(); fi
+define isolated actor IsolatedLoad as
+  state {
+    let String identity = "";
+    let bool reused = false;
+  }
+  on_start(): void using state.write {
+    val identity = process.unique_id();
+    self.handle_state(critical-write |s| -> {
+      set s.identity <- identity;
+    });
+  }
+  susp receive(ActorMail<String> mail): void using state.read, state.write {
     val request = http.claim(mail.value);
+    val identity = self.handle_state(critical-read |s| -> copy!! s.identity);
+    val reused = self.handle_state(critical-write |s| -> {
+      val previous = s.reused;
+      set s.reused <- true;
+      return previous;
+    });
     request.set_header("X-Actor-Mode", "isolated");
-    request.set_header("X-Worker", self.identity);
-    request.set_header("X-Reused", self.reused ? "yes" : "no");
-    self.reused = true;
+    request.set_header("X-Worker", identity);
+    request.set_header("X-Reused", reused ? "yes" : "no");
     await request.respond(200, "text/plain", "ok\n");
     return;
   }
@@ -33,13 +57,13 @@ end
 
 pub susp fnc main(): void {
   val builder = spin.builder();
-  val shared = http_routing.path("/shared", arr[http_routing.literal("shared")]);
-  val isolated = http_routing.path("/isolated", arr[http_routing.literal("isolated")]);
+  val shared = http_routing.path("/shared", Array.of(http_routing.literal("shared")));
+  val isolated = http_routing.path("/isolated", Array.of(http_routing.literal("isolated")));
   val shared_handler = http.handler("SharedLoad").pooled(32);
   val isolated_handler = http.handler("IsolatedLoad").pooled(32);
-  val shared_registration = builder.get(shared, shared_handler);
+  val shared_registration = builder.get(shared, take! shared_handler);
   shared_registration.unwrap();
-  val isolated_registration = builder.get(isolated, isolated_handler);
+  val isolated_registration = builder.get(isolated, take! isolated_handler);
   isolated_registration.unwrap();
   val app = builder.build().unwrap();
   val server = http.listen("127.0.0.1", 0, 20000, 1024, 30000);
@@ -47,12 +71,12 @@ pub susp fnc main(): void {
   let int peak = 0;
   loop {
     val request = await server.accept();
-    if server.active > peak do peak = server.active; fi
-    if request.target == "/__stop" do
+    if server.active > peak do set peak <- server.active; fi
+    if request.target eq "/__stop" do
       await request.respond(200, "text/plain", "stop");
       break;
     fi
-    app.dispatch(borrow! request);
+    app.dispatch(take! request);
   }
   await server.shutdown(1000);
   stdio.println("SERVER_COUNTERS");

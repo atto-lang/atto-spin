@@ -1,12 +1,16 @@
 import module spin_http_text from "../src/http_text.atto";
 
-define actor HttpTextEcho receives String as
-  let int requests = 0;
-  susp receive(ActorMail<String> mail): void {
+define actor HttpTextEcho as
+  state {
+    let int requests = 0;
+  }
+  susp receive(ActorMail<String> mail): void using state.write {
     val request = http.claim(mail.value);
     val body = await request.body_text();
-    self.requests = self.requests + 1;
-    val Future<void> response = spin_http_text.text(borrow! request, 200, body);
+    self.handle_state(critical-write |s| -> {
+      set s.requests <- s.requests + 1;
+    });
+    val Future<void> response = spin_http_text.text(take! request, 200, body);
     await response;
   }
 end

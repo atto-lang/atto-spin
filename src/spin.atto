@@ -1,23 +1,25 @@
+namespace spin;
+
 import module http_routing from pkg "@atto-lang.http.routing/routing";
 import module spin_html from "./render/html";
 import module spin_http_text from "./http_text.atto";
 
-// A middleware value owns its configuration. The exchange is loaned only
-// to the synchronous method call, so it cannot be retained by the registry.
-define pub interface Middleware as
-  handle(mut HttpExchange exchange): bool;
-end
-
 // Spin performs routing in the supervisor. Handler actor code is registered
 // explicitly; mutable guest closures never cross the actor boundary.
-define module spin as
+define pub module spin as
+  // A middleware value owns its configuration. The exchange is loaned only
+  // to the synchronous method call, so it cannot be retained by the registry.
+  define pub interface Middleware as
+    handle(mut HttpExchange exchange): bool;
+  end
+
   // Framework-generated HTTP replies also own their exchange in a mailbox turn.
   define actor FrameworkResponse as
     susp receive(ActorMail<String> mail): void {
       val request = http.claim(mail.value);
       val String operation = request.operation_id;
-      val int status = operation == "spin.404" ? 404 : operation == "spin.414" ? 414 : operation == "spin.204" ? 204 : operation == "spin.405" ? 405 : 500;
-      val String body = status == 404 ? "Not Found" : status == 414 ? "URI Too Long" : status == 204 ? "" : status == 405 ? "Method Not Allowed" : "Internal Server Error";
+      val int status = operation eq "spin.400" ? 400 : operation eq "spin.404" ? 404 : operation eq "spin.414" ? 414 : operation eq "spin.204" ? 204 : operation eq "spin.405" ? 405 : 500;
+      val String body = status == 400 ? "Bad Request" : status == 404 ? "Not Found" : status == 414 ? "URI Too Long" : status == 204 ? "" : status == 405 ? "Method Not Allowed" : "Internal Server Error";
       request.set_header("X-Spin-Responder", "actor");
       await request.respond(status, "text/plain; charset=utf-8", body);
       return;
@@ -29,9 +31,9 @@ define module spin as
     val http_routing.PathPattern pattern;
     val int pipeline;
     val int contract_id;
-    pub constructor(HttpHandler handler, http_routing.PathPattern pattern, int pipeline, int contract_id) {
-      self.handler = handler;
-      self.pattern = pattern;
+    pub constructor(take! HttpHandler handler, take! http_routing.PathPattern pattern, int pipeline, int contract_id) {
+      self.handler = take! handler;
+      self.pattern = take! pattern;
       self.pipeline = pipeline;
       self.contract_id = contract_id;
     }
@@ -41,13 +43,15 @@ define module spin as
     }
     pub prepare(mut HttpExchange exchange): void {
       val int count = self.pattern.size();
-      for (let int i = 0; i < count; i++) {
+      for (let int i = 0; i < count; set i++) {
         val segment = self.pattern.segment_at(i);
         if segment.kind == 1 do
-          exchange.add_param(segment.value, exchange.path_at(i));
+          val String parameter_value = exchange.path_at(i);
+          exchange.add_param(segment.value, parameter_value);
         elif segment.kind == 2 do
-          for (let int j = i; j < exchange.path_size; j++) {
-            exchange.add_param(segment.value, exchange.path_at(j));
+          for (let int j = i; j < exchange.path_size; set j++) {
+            val String parameter_value = exchange.path_at(j);
+            exchange.add_param(segment.value, parameter_value);
           }
         fi
       }
@@ -65,10 +69,10 @@ define module spin as
     val Array<Binding> bindings;
     val Array<Middleware> middleware;
     val HttpHandler framework_response;
-    pub constructor(http_routing.Router router, Array<Binding> bindings, Array<Middleware> middleware) {
-      self.router = router;
-      self.bindings = bindings;
-      self.middleware = middleware;
+    pub constructor(take! http_routing.Router router, take! Array<Binding> bindings, take! Array<Middleware> middleware) {
+      self.router = take! router;
+      self.bindings = take! bindings;
+      self.middleware = take! middleware;
       self.framework_response = http.handler("spin.FrameworkResponse").pooled(8);
     }
 
@@ -88,11 +92,19 @@ define module spin as
       return;
     }
 
-    pub dispatch(mut HttpExchange exchange) -> void {
+    pub dispatch(take! HttpExchange mut exchange) -> void {
       try {
         val Array<String> segments = new Array<String>();
-        for (let int i = 0; i < exchange.path_size; i++) {
-          segments.add(exchange.path_at(i));
+        for (let int i = 0; i < exchange.path_size; set i++) {
+          val String segment = exchange.path_at(i);
+          // A decoded "." or ".." is a malformed path, like invalid UTF-8.
+          // Some native transports deliver it, so refuse it here, before any
+          // hook or handler can use it as a capture.
+          if segment eq "." || segment eq ".." do
+            self.framework_reply(borrow! exchange, "spin.400");
+            return;
+          fi
+          segments.add(segment);
         }
         val decision = self.router.resolve(exchange.method, http_routing.request_path(segments));
         if decision.is_match() do
@@ -136,11 +148,11 @@ define module spin as
           return;
         fi
         let String allowed = "";
-        val int allow_count = self.router.allow_count(borrow! decision);
-        for (let int i = 0; i < allow_count; i++) {
-          if i > 0 do set allowed = allowed + ", "; fi
-          val String method = self.router.allow_method_at(borrow! decision, i).unwrap();
-          set allowed = allowed + method;
+        val int allow_count = self.router.allow_count(decision);
+        for (let int i = 0; i < allow_count; set i++) {
+          if i > 0 do set allowed <- allowed + ", "; fi
+          val String method = self.router.allow_method_at(decision, i).unwrap();
+          set allowed <- allowed + method;
         }
         exchange.set_header("Allow", allowed);
         if decision.is_automatic_options() do
@@ -159,85 +171,87 @@ define module spin as
   end
 
   pub define class Builder as
-    val http_routing.RouterBuilder router;
+    val mut http_routing.RouterBuilder router;
     // A populated slot owns its registry until build() removes it.
-    val Array<Array<Binding>> binding_slot;
-    val Array<Array<Middleware>> middleware_slot;
+    val mut Array<Array<Binding>> binding_slot;
+    val mut Array<Array<Middleware>> middleware_slot;
     let bool built = false;
 
     pub constructor() {
       self.router = http_routing.builder();
-      let mut bindings = new Array<Array<Binding>>();
+      val bindings = new Array<Array<Binding>>();
       bindings.add(new Array<Binding>());
-      self.binding_slot = bindings;
-      let mut middleware = new Array<Array<Middleware>>();
+      self.binding_slot = take! bindings;
+      val middleware = new Array<Array<Middleware>>();
       middleware.add(new Array<Middleware>());
-      self.middleware_slot = middleware;
+      self.middleware_slot = take! middleware;
     }
 
-    pub use(mut self, Middleware hook) -> Result<bool, String> {
+    pub use(take! Middleware hook) -> Result<bool, String> {
       if self.built do return Err("builder already consumed"); fi
-      self.middleware_slot.get(0).add(hook);
+      val hooks = borrow! mut self.middleware_slot[0];
+      hooks.add(take! hook);
       return Ok(true);
     }
 
-    pub route(mut self, String method, http_routing.PathPattern path, HttpHandler handler,
+    pub route(String method, http_routing.PathPattern path, take! HttpHandler handler,
               int pipeline, int contract_id, String operation) -> Result<bool, String> {
       if self.built do return Err("builder already consumed"); fi
-      val int binding_index = self.binding_slot.get(0).size;
+      val int binding_index = self.binding_slot[0].size;
       val result = self.router.route(method, path, binding_index, pipeline, contract_id, operation);
       if result.is_err() do return Err("invalid or conflicting route"); fi
-      self.binding_slot.get(0).add(new Binding(handler, path.copy(), pipeline, contract_id));
+      val bindings = borrow! mut self.binding_slot[0];
+      bindings.add(new Binding(take! handler, path.copy(), pipeline, contract_id));
       return Ok(true);
     }
-    pub get(mut self, http_routing.PathPattern path, HttpHandler handler) -> Result<bool, String> {
-      return self.route("GET", path, handler, -1, -1, "");
+    pub get(http_routing.PathPattern path, take! HttpHandler handler) -> Result<bool, String> {
+      return self.route("GET", path, take! handler, -1, -1, "");
     }
-    pub post(mut self, http_routing.PathPattern path, HttpHandler handler) -> Result<bool, String> {
-      return self.route("POST", path, handler, -1, -1, "");
+    pub post(http_routing.PathPattern path, take! HttpHandler handler) -> Result<bool, String> {
+      return self.route("POST", path, take! handler, -1, -1, "");
     }
-    pub build(mut self) -> Result<Application, String> {
+    pub build() -> Result<Application, String> {
       if self.built do return Err("builder already consumed"); fi
-      self.built = true;
+      set self.built <- true;
       val router = self.router.build();
       val bindings = self.binding_slot.pop().unwrap();
       val middleware = self.middleware_slot.pop().unwrap();
-      return Ok(new Application(router, bindings, middleware));
+      return Ok(new Application(take! router, take! bindings, take! middleware));
     }
   end
 
   pub fnc require_param(HttpExchange request, String name) -> Result<String, String> {
     if request.param_size(name) != 1 do return Err("expected one path parameter: " + name); fi
     val String value = request.param(name);
-    return value == "" ? Err("empty path parameter: " + name) : Ok(value);
+    return value eq "" ? Err("empty path parameter: " + name) : Ok(value);
   }
   pub fnc require_query(HttpExchange request, String name) -> Result<String, String> {
     val String value = request.query(name);
-    return value == "" ? Err("missing or empty query parameter: " + name) : Ok(value);
+    return value eq "" ? Err("missing or empty query parameter: " + name) : Ok(value);
   }
   pub fnc require_header(HttpExchange request, String name) -> Result<String, String> {
     val String value = request.header(name);
-    return value == "" ? Err("missing or empty header: " + name) : Ok(value);
+    return value eq "" ? Err("missing or empty header: " + name) : Ok(value);
   }
 
   pub fnc builder() -> Builder { return new Builder(); }
-  pub fnc text(mut HttpExchange exchange, int status, String body) -> Future<void> {
-    return spin_http_text.text(borrow! exchange, status, body);
+  pub fnc text(take! HttpExchange mut exchange, int status, String body) -> Future<void> {
+    return spin_http_text.text(take! exchange, status, body);
   }
-  pub fnc html(mut HttpExchange exchange, int status, String body) -> Future<void> {
+  pub fnc html(take! HttpExchange mut exchange, int status, String body) -> Future<void> {
     return exchange.respond(status, "text/html; charset=utf-8", body);
   }
   // Escape untrusted text using fixed-tag native Html nodes; response stays
   // actor-owned and single-use, never a separate writer.
-  pub fnc render_html(mut HttpExchange exchange, int status, spin_html.Html page) -> Future<void> {
+  pub fnc render_html(take! HttpExchange mut exchange, int status, spin_html.Html page) -> Future<void> {
     exchange.set_header("X-Content-Type-Options", "nosniff");
     return exchange.respond(status, "text/html; charset=utf-8", page.markup());
   }
   // Serialized JSON comes from the application's chosen serialization library.
-  pub fnc json(mut HttpExchange exchange, int status, String body) -> Future<void> {
+  pub fnc json(take! HttpExchange mut exchange, int status, String body) -> Future<void> {
     return exchange.respond(status, "application/json", body);
   }
-  pub fnc redirect(mut HttpExchange exchange, String location) -> Future<void> {
+  pub fnc redirect(take! HttpExchange mut exchange, String location) -> Future<void> {
     exchange.set_header("Location", location);
     return exchange.respond(303, "text/plain; charset=utf-8", "");
   }

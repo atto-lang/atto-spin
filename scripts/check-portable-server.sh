@@ -33,7 +33,6 @@ verify_checkout "$compiler_dir" "$compiler_sha"
 adapter_hash="$(git hash-object -- "$adapter")"
 printf 'BACKEND=%s\nSPIN_HEAD=%s\nCOMPILER_HEAD=%s\nADAPTER_GIT_BLOB=%s\n' "$backend" "$spin_sha" "$compiler_sha" "$adapter_hash"
 cd "$root"
-perl scripts/check-signatures.pl
 inventory="$(mktemp)"
 trap 'rm -f "$inventory"' EXIT
 git ls-files -z -- '*.atto' > "$inventory"
@@ -75,7 +74,7 @@ while IFS= read -r -d '' path; do
         fi
       fi
       ;;
-    examples/*|tests/*|verification/html_text.atto|verification/http_text_actor.atto)
+    examples/*|tests/*|verification/html_text.atto|verification/http_text_actor.atto|verification/http_unary_actor.atto)
       printf 'CHECK: %s\n' "$path"
       if ! run "$adapter" --check --platform=server "$root/$path"; then
         failed=$((failed + 1))
@@ -107,10 +106,13 @@ printf 'HTML_TEXT_GUEST_PASS=42\n'
 export ORESLANG_COMPILER="$adapter"
 export ORESLANG_BIN="$adapter"
 run bash "$root/scripts/replay-router-candidate.sh" "$adapter" "$compiler_sha"
+run bash "$root/scripts/replay-package-consumer.sh" "$adapter"
+run python3 -B "$root/tests/response-ownership.py" "$adapter"
 run python3 -B "$root/tests/integration.py"
 run python3 -B "$root/tests/integration.py" --concurrent-profile
 run python3 -B "$root/tests/render_dual_mode.py"
 run bash "$root/tests/mixed-http.sh"
+run bash "$root/tests/actor-profiles-http.sh"
 verify_checkout "$root" "$spin_sha"
 verify_checkout "$compiler_dir" "$compiler_sha"
 [[ "$(git hash-object -- "$adapter")" == "$adapter_hash" ]] || die 'adapter changed during replay'

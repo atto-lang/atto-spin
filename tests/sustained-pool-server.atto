@@ -44,7 +44,7 @@ define actor ReusedShared as
     return;
   }
 end
-define isoactor FreshIsolated as
+define isolated actor FreshIsolated as
   // One suspension-capable member invocation and one cooperative scheduler
   // handoff per request, separate from the asynchronous HTTP response await.
   suspends checkpoint(): int {
@@ -65,7 +65,7 @@ define isoactor FreshIsolated as
     return;
   }
 end
-define isoactor ReusedIsolated as
+define isolated actor ReusedIsolated as
   // One suspension-capable member invocation and one cooperative scheduler
   // handoff per request, separate from the asynchronous HTTP response await.
   suspends checkpoint(): int {
@@ -88,10 +88,10 @@ end
 
 pub susp fnc main(): void {
   val builder = spin.builder();
-  val freshShared = http_routing.path("/fresh/shared", arr[http_routing.literal("fresh"), http_routing.literal("shared")]);
-  val pooledShared = http_routing.path("/pooled/shared", arr[http_routing.literal("pooled"), http_routing.literal("shared")]);
-  val freshIsolated = http_routing.path("/fresh/isolated", arr[http_routing.literal("fresh"), http_routing.literal("isolated")]);
-  val pooledIsolated = http_routing.path("/pooled/isolated", arr[http_routing.literal("pooled"), http_routing.literal("isolated")]);
+  val freshShared = http_routing.path("/fresh/shared", Array.of(http_routing.literal("fresh"), http_routing.literal("shared")));
+  val pooledShared = http_routing.path("/pooled/shared", Array.of(http_routing.literal("pooled"), http_routing.literal("shared")));
+  val freshIsolated = http_routing.path("/fresh/isolated", Array.of(http_routing.literal("fresh"), http_routing.literal("isolated")));
+  val pooledIsolated = http_routing.path("/pooled/isolated", Array.of(http_routing.literal("pooled"), http_routing.literal("isolated")));
   // Handlers are transferred into the application's sole ownership.
   // The application exposes read-only counters by registration index afterward.
   builder.get(freshShared, http.handler("FreshShared")).unwrap();
@@ -103,11 +103,11 @@ pub susp fnc main(): void {
   stdio.println(server.port);
   loop {
     val request = await server.accept();
-    if request.target == "/__stop" do
+    if request.target eq "/__stop" do
       await request.respond(200, "text/plain", "stop");
       break;
     fi
-    app.dispatch(borrow! request);
+    app.dispatch(take! request);
   }
   await server.shutdown(1000);
   // Read once after shutdown; preserve the six-field legacy receipt.

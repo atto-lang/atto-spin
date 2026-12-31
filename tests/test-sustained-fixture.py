@@ -12,7 +12,7 @@ NAMES = ('FreshShared', 'ReusedShared', 'FreshIsolated', 'ReusedIsolated')
 
 
 def actor_body(source, name):
-    kind = 'isoactor' if name.endswith('Isolated') else 'actor'
+    kind = 'isolated actor' if name.endswith('Isolated') else 'actor'
     pattern = r'define ' + kind + r' ' + name + r' as\n(.*?)\nend'
     match = re.search(pattern, source, re.S)
     if match is None:

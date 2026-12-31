@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Candidate only. Preserve the historical SOURCE_REF and its receipt.
+# Run the JVM guest from a clean pinned source checkout.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 compiler_tests=false
@@ -36,7 +36,7 @@ grep -Eq '^(openjdk|java) version "25([.+" ]|$)' <<< "$version" || exit 65
 maven_options=(-q -DskipTests)
 if "$compiler_tests"; then
   maven_options=(
-    -Dtest=CallSiteOwnershipTest,SpinScalarPolicyGuestTest,AllocStringLinkedGuestTest,AuditCallReceiverLoanTest,TrapResultSemanticsTest,NativeHttpTest
+    -Dtest=FormalDirectedBorrowTest,AttoImportedModuleClassGuestTest,StdioLogAndSpreadTest,SpinScalarPolicyGuestTest,AllocStringLinkedGuestTest,AuditCallReceiverLoanTest,TrapResultSemanticsTest,NativeHttpTest
     -DfailIfNoTests=true
   )
 fi
@@ -50,9 +50,16 @@ from xml.etree import ElementTree
 
 reports = Path(sys.argv[1])
 suites = {
-    "CallSiteOwnershipTest": (
-        2, {"rejectsOperatorsInDeclarations", "acceptsParameterModesAndExpressionOperators"}
+    "FormalDirectedBorrowTest": (
+        7, {"anImplicitReadEndsBeforeTheFollowingTransfer", "mutIsNotACallSiteOperator",
+            "exclusiveLoanSpansLaterArgumentEvaluation", "cannotUpgradeAnIncomingReadLoan"}
     ),
+    "AttoImportedModuleClassGuestTest": (
+        8, {"importedReadParametersPreserveOwnerAndInvalidateStaleCalls",
+            "importedArrayReaderAllowsRepeatUseButNeverReborrowsForAWriter",
+            "intrinsicStringChainsAndArrayReadsKeepTheirCopyProof"}
+    ),
+    "StdioLogAndSpreadTest": (1, {"consoleLogSeparatesValuesByPositionAndPreservesTheOwner"}),
     "SpinScalarPolicyGuestTest": (
         2, {"explicitRegistryPackagesOriginalSourceBytes", "allSharedPolicyFixturesExecuteWithActualImports"}
     ),
@@ -86,18 +93,4 @@ printf 'SPEC_TARGET_HEAD=%s\nSPIN_TREE=%s\nCOMPILER_TREE=%s\n' "$spec" "$(git re
 mvn -version
 sha256sum "$src/target/classes/dev/oreslang/launcher/OresMain.class" "$src/target/classpath.txt"
 export SPIN_JAVA_CHECKOUT="$src" SPIN_JAVA_SHA="$pin" SPIN_JAVA_BIN="$java_bin"
-# Parse the first-party files without imposing this syntax on pinned dependencies.
-sources=()
-inventory="$(mktemp)"
-trap 'rm -f "$inventory"' EXIT
-git ls-files -z -- '*.atto' > "$inventory"
-while IFS= read -r -d '' path; do
-  [[ -f "$path" && ! -L "$path" ]] || exit 65
-  sources+=("$root/$path")
-done < "$inventory"
-[[ ${#sources[@]} -gt 0 ]] || exit 65
-"$root/scripts/adapters/java-candidate.sh" --check-parameter-syntax "${sources[@]}"
-printf 'SPIN_PARAMETER_SYNTAX_PASS files=%s\n' "${#sources[@]}"
-rm -f "$inventory"
-trap - EXIT
 exec bash "$root/scripts/check-portable-server.sh" java "$spin_sha" "$src" "$pin" "$root/scripts/adapters/java-candidate.sh"

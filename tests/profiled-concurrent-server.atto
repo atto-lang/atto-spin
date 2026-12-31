@@ -3,20 +3,32 @@ import module spin from "../src/spin.atto";
 import module http_routing from pkg "@atto-lang.http.routing/routing";
 
 define actor SharedLoad as
-  let String identity = "";
-  let bool reused = false;
-  susp receive(ActorMail<String> mail): void {
-    if self.identity == "" do self.identity = process.unique_id(); fi
+  state {
+    let String identity = "";
+    let bool reused = false;
+  }
+  on_start(): void using state.write {
+    val identity = process.unique_id();
+    self.handle_state(critical-write |s| -> {
+      set s.identity <- identity;
+    });
+  }
+  susp receive(ActorMail<String> mail): void using state.read, state.write {
     val request = http.claim(mail.value);
-    val bool sampled = request.header("X-Profile") == "yes";
+    val identity = self.handle_state(critical-read |s| -> copy!! s.identity);
+    val reused = self.handle_state(critical-write |s| -> {
+      val previous = s.reused;
+      set s.reused <- true;
+      return previous;
+    });
+    val bool sampled = request.header("X-Profile") eq "yes";
     val int claimed = process.monotonic_ns();
     val int admitted = request.admitted_ns;
     val int mailbox = request.move_to_claim_ns;
     val String trace = request.request_id;
     request.set_header("X-Actor-Mode", "shared");
-    request.set_header("X-Worker", self.identity);
-    request.set_header("X-Reused", self.reused ? "yes" : "no");
-    self.reused = true;
+    request.set_header("X-Worker", identity);
+    request.set_header("X-Reused", reused ? "yes" : "no");
     val int responding = process.monotonic_ns();
     await request.respond(200, "text/plain", "ok\n");
     val int finished = process.monotonic_ns();
@@ -31,21 +43,33 @@ define actor SharedLoad as
   }
 end
 
-define isoactor IsolatedLoad as
-  let String identity = "";
-  let bool reused = false;
-  susp receive(ActorMail<String> mail): void {
-    if self.identity == "" do self.identity = process.unique_id(); fi
+define isolated actor IsolatedLoad as
+  state {
+    let String identity = "";
+    let bool reused = false;
+  }
+  on_start(): void using state.write {
+    val identity = process.unique_id();
+    self.handle_state(critical-write |s| -> {
+      set s.identity <- identity;
+    });
+  }
+  susp receive(ActorMail<String> mail): void using state.read, state.write {
     val request = http.claim(mail.value);
-    val bool sampled = request.header("X-Profile") == "yes";
+    val identity = self.handle_state(critical-read |s| -> copy!! s.identity);
+    val reused = self.handle_state(critical-write |s| -> {
+      val previous = s.reused;
+      set s.reused <- true;
+      return previous;
+    });
+    val bool sampled = request.header("X-Profile") eq "yes";
     val int claimed = process.monotonic_ns();
     val int admitted = request.admitted_ns;
     val int mailbox = request.move_to_claim_ns;
     val String trace = request.request_id;
     request.set_header("X-Actor-Mode", "isolated");
-    request.set_header("X-Worker", self.identity);
-    request.set_header("X-Reused", self.reused ? "yes" : "no");
-    self.reused = true;
+    request.set_header("X-Worker", identity);
+    request.set_header("X-Reused", reused ? "yes" : "no");
     val int responding = process.monotonic_ns();
     await request.respond(200, "text/plain", "ok\n");
     val int finished = process.monotonic_ns();
@@ -63,21 +87,24 @@ end
 pub define class ProfileDispatcher as
   val spin.Application app;
   val HttpServer server;
-  pub constructor(spin.Application app, HttpServer server) { self.app = app; self.server = server; }
-  pub dispatch(self, mut HttpExchange request) -> void {
+  pub constructor(take! spin.Application app, take! HttpServer server) {
+    self.app = take! app;
+    self.server = take! server;
+  }
+  pub susp dispatch(take! HttpExchange mut request) -> void {
     val int resumed = process.monotonic_ns();
-    if request.target == "/__stop" do
-      request.respond(200, "text/plain", "stop");
-      self.server.shutdown(1000);
+    if request.target eq "/__stop" do
+      await request.respond(200, "text/plain", "stop");
+      await self.server.shutdown(1000);
       return;
     fi
-    val bool sampled = request.header("X-Profile") == "yes";
+    val bool sampled = request.header("X-Profile") eq "yes";
     val String trace = request.request_id;
     val int admitted = request.admitted_ns;
     val int queued = request.http_queued_ns;
     val int accept_ready = request.accept_ready_ns;
     val int dispatching = process.monotonic_ns();
-    self.app.dispatch(borrow! request);
+    self.app.dispatch(take! request);
     val int dispatched = process.monotonic_ns();
     if sampled do
       otel.metric("spin-profile", trace, "http.admission_to_queue", "histogram", "ns", queued - admitted);
@@ -92,7 +119,7 @@ pub define class ProfileDispatcher as
   pub serve(int lanes) -> Future<void> { return self.server.serve(self, "dispatch", lanes); }
   pub drain() -> Future<void> { return self.server.shutdown(1000); }
   pub counters(): void {
-    stdio.stdout.log("Spin profiling complete; counters follow");
+    stdio.log("Spin profiling complete; counters follow");
     otel.log("spin-profile", "", "", "INFO", "server drained");
     stdio.println("SERVER_COUNTERS");
     stdio.println(self.server.accepted);
@@ -106,18 +133,18 @@ end
 
 pub susp fnc main() -> void {
   val builder = spin.builder();
-  val shared = http_routing.path("/shared", arr[http_routing.literal("shared")]);
-  val isolated = http_routing.path("/isolated", arr[http_routing.literal("isolated")]);
+  val shared = http_routing.path("/shared", Array.of(http_routing.literal("shared")));
+  val isolated = http_routing.path("/isolated", Array.of(http_routing.literal("isolated")));
   val shared_handler = http.handler("SharedLoad").pooled(32);
   val isolated_handler = http.handler("IsolatedLoad").pooled(32);
-  val shared_registration = builder.get(shared, shared_handler);
+  val shared_registration = builder.get(shared, take! shared_handler);
   shared_registration.unwrap();
-  val isolated_registration = builder.get(isolated, isolated_handler);
+  val isolated_registration = builder.get(isolated, take! isolated_handler);
   isolated_registration.unwrap();
   val app = builder.build().unwrap();
   val server = http.listen("127.0.0.1", 0, 20000, 1024, 30000);
   stdio.println(server.port);
-  val dispatcher = new ProfileDispatcher(app, server);
+  val dispatcher = new ProfileDispatcher(take! app, take! server);
   await dispatcher.serve(4);
   await dispatcher.drain();
   dispatcher.counters();

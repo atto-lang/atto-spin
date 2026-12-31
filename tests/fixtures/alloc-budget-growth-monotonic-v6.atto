@@ -1,5 +1,5 @@
 // Shared V6 candidate; calls the actual V2 library, never a copied planner.
-import module budget_growth_v2 from "atto.alloc/budget_growth_v2";
+import namespace budget_growth_v2 from core.budget_growth_v2;
 
 // Bounded routines preserve first failing assertion and original call order.
 fnc check_part_2(): int {

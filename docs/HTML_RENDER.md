@@ -2,7 +2,7 @@
 
 Spin provides a typed, escaped HTML value in `src/render/html.atto` and a
 `spin.render_html` response adapter. On the pinned Java compiler, the
-example uses `define actor` and `define isoactor`. Each handler claims its
+example uses `define actor` and `define isolated actor`. Each handler claims its
 exchange with a single-use `http.claim` token before rendering.
 
 ## Shape and ownership
@@ -35,7 +35,7 @@ val title = spin_html.Html.h1(spin_html.Html.text(request.query("name")));
 val page = spin_html.Html.document(
     spin_html.Html.html(spin_html.Html.body(title))
 );
-val Future<void> reply = spin.render_html(mut request, 200, page);
+val Future<void> reply = spin.render_html(take! request, 200, page);
 await reply;
 self.end();
 ```
