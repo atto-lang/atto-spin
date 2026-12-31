@@ -44,7 +44,7 @@ define pub module bounded_html_text as
 
     // No suspension or exported mutable views. False leaves receiver intact.
     // Allocation failure propagates; cleanup is a backend obligation.
-    pub append_text(mut self, Array<int> input) -> bool {
+    pub append_text(mut self)(Array<int> input) -> bool {
       val int old = self.bytes.size;
       val int limit = self.output_limit;
       val int budget = self.transient_budget;
