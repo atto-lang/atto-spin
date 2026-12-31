@@ -13,13 +13,13 @@ pub fnc budget_growth_v2(int len, int cap, int extra, int lim, int budget): int 
   let available: int = budget - cap;
   if need > available do return -1; fi
   let preferred: int = lim;
-  if cap <= lim - cap do set preferred = cap + cap; fi
-  if preferred < need do set preferred = need; fi
+  if cap <= lim - cap do set preferred <- cap + cap; fi
+  if preferred < need do set preferred <- need; fi
   if preferred > available do return available; fi
   return preferred;
 }
 
-pub fnc main(): int {
+pub routine main(): int {
   if budget_growth_v2(0, 0, 0, 0, 0) != 0 do return 1; fi
   if budget_growth_v2(0, 0, 1, 8, 8) != 1 do return 2; fi
   if budget_growth_v2(3, 8, 5, 16, 8) != 8 do return 3; fi

@@ -1,33 +1,38 @@
 import module spin from "../src/spin.atto";
-import interface Middleware from "../src/spin.atto";
-import module http_routing from "../dependencies/http-routing/src/http_routing.atto";
+import module http_routing from pkg "@atto-lang.http.routing/routing";
 
 define actor SharedReply as
-  let int count = 0;
-  susp receive(ActorMail<String> mail): void {
-    self.count = self.count + 1;
+  state { let int count = 0; }
+  susp receive(ActorMail<String> mail): void using state.write {
+    val count = self.handle_state(critical-write |s| -> {
+      set s.count <- s.count + 1;
+      return s.count;
+    });
     val request = http.claim(mail.value);
-    request.set_header("Server-Timing", request.server_timing);
+    val server_timing_header = request.server_timing;
+    request.set_header("Server-Timing", server_timing_header);
     request.set_header("X-Actor-Mode", "shared");
-    request.set_header("X-Request-Id", request.request_id);
-    if self.count != 1 do request.abort(); self.end(); return; fi
-    val Future<void> response = spin.text(mut request, 200, "shared");
+    val request_id_header = request.request_id;
+    request.set_header("X-Request-Id", request_id_header);
+    if count != 1 do request.abort(); self.end(); return; fi
+    val Future<void> response = spin.text(take! request, 200, "shared");
     await response;
     self.end();
     return;
   }
 end
 
-define isoactor PrivateReply as
+define isolated actor PrivateReply as
   susp receive(ActorMail<String> mail): void {
     val request = http.claim(mail.value);
-    request.set_header("Server-Timing", request.server_timing);
+    val server_timing_header = request.server_timing;
+    request.set_header("Server-Timing", server_timing_header);
     request.set_header("X-Actor-Mode", "isolated");
-    if request.operation_id == "echo" do
+    if request.operation_id eq "echo" do
       val body = await request.body_text();
-      val Future<void> response = spin.text(mut request, 200, body);
+      val Future<void> response = spin.text(take! request, 200, body);
       await response;
-    elif request.operation_id == "binary" do
+    elif request.operation_id eq "binary" do
       await request.start(200, "application/octet-stream");
       loop {
         val Array<int> chunk = await request.read_chunk(32);
@@ -35,24 +40,24 @@ define isoactor PrivateReply as
         await request.write_bytes(chunk);
       }
       await request.finish();
-    elif request.operation_id == "params" do
+    elif request.operation_id eq "params" do
       val body = request.param("id") + "|" + request.query("q") + "|" + request.cookie("session");
       await request.respond(200, "text/plain", body);
-    elif request.operation_id == "wildcard" do
+    elif request.operation_id eq "wildcard" do
       val body = request.param_at("rest", 0) + "|" + request.param_at("rest", 1);
       await request.respond(200, "text/plain", body);
-    elif request.operation_id == "stream" do
+    elif request.operation_id eq "stream" do
       await request.start(200, "text/event-stream");
       await request.write("data: one\n\n");
       await request.write("data: two\n\n");
       await request.finish();
-    elif request.operation_id == "crash" do
+    elif request.operation_id eq "crash" do
       val Option<int> missing = None;
       missing.unwrap();
-    elif request.operation_id == "linger" do
+    elif request.operation_id eq "linger" do
       await request.respond(200, "text/plain", "linger");
       return;
-    elif request.operation_id == "timeout" do
+    elif request.operation_id eq "timeout" do
       return;
     else
       await request.respond(200, "text/plain", "private");
@@ -62,34 +67,34 @@ define isoactor PrivateReply as
   }
 end
 
-define isoactor BrokenStartup as
-  val int required;
-  on_start(): void { return; }
+define isolated actor BrokenStartup as
+  on_start(): void { panic new Error("HTTP worker startup failed"); }
   receive(ActorMail<String> mail): void { self.end(); return; }
 end
 
-define class Headers implements Middleware as
+define class Headers implements spin.Middleware as
   pub handle(mut HttpExchange request): bool {
     request.set_header("X-Spin", "test");
-    if request.operation_id == "spin.404" || request.operation_id == "spin.405" ||
-       request.operation_id == "spin.204" do
-      request.set_header("X-Route-Outcome", request.operation_id);
+    if request.operation_id eq "spin.404" || request.operation_id eq "spin.405" ||
+       request.operation_id eq "spin.204" do
+      val operation_id_header = request.operation_id;
+      request.set_header("X-Route-Outcome", operation_id_header);
     fi
-    if request.header("X-Stop-Without-Response") == "yes" do
+    if request.header("X-Stop-Without-Response") eq "yes" do
       return false;
     fi
-    if request.header("X-Respond-And-Continue") == "yes" do
+    if request.header("X-Respond-And-Continue") eq "yes" do
       request.respond(403, "text/plain", "middleware response");
       return true;
     fi
-    if request.header("X-Fail") == "yes" do
+    if request.header("X-Fail") eq "yes" do
       request.set_header("Bad Header", "invalid");
     fi
-    if request.header("Origin") == "https://example.test" do
+    if request.header("Origin") eq "https://example.test" do
       request.set_header("Access-Control-Allow-Origin", "https://example.test");
       request.set_header("Vary", "Origin");
     fi
-    if request.pipeline_id == 7 && request.header("Authorization") != "Bearer test" do
+    if request.pipeline_id == 7 && request.header("Authorization") neq "Bearer test" do
       request.respond(401, "text/plain", "Unauthorized");
       return false;
     fi
@@ -98,7 +103,7 @@ define class Headers implements Middleware as
 end
 
 // Observability marker: terminal paths must never run later hooks.
-define class SecondHook implements Middleware as
+define class SecondHook implements spin.Middleware as
   pub handle(mut HttpExchange request): bool {
     request.set_header("X-Spin-Second-Hook", "yes");
     return true;
@@ -109,18 +114,18 @@ pub susp fnc main(): void {
   val builder = spin.builder();
   builder.use(new Headers()).unwrap();
   builder.use(new SecondHook()).unwrap();
-  val shared = http_routing.path("/shared", arr[http_routing.literal("shared")]);
-  val isolated = http_routing.path("/private", arr[http_routing.literal("private")]);
-  val echo = http_routing.path("/echo", arr[http_routing.literal("echo")]);
-  val binary = http_routing.path("/binary", arr[http_routing.literal("binary")]);
-  val params = http_routing.path("/users/{id}", arr[http_routing.literal("users"), http_routing.param("id")]);
-  val wildcard = http_routing.path("/files/*rest", arr[http_routing.literal("files"), http_routing.wildcard("rest")]);
-  val stream = http_routing.path("/stream", arr[http_routing.literal("stream")]);
-  val crash = http_routing.path("/crash", arr[http_routing.literal("crash")]);
-  val linger = http_routing.path("/linger", arr[http_routing.literal("linger")]);
-  val timeout = http_routing.path("/timeout", arr[http_routing.literal("timeout")]);
-  val startup = http_routing.path("/startup-failure", arr[http_routing.literal("startup-failure")]);
-  val auth = http_routing.path("/auth", arr[http_routing.literal("auth")]);
+  val shared = http_routing.path("/shared", Array.of(http_routing.literal("shared")));
+  val isolated = http_routing.path("/private", Array.of(http_routing.literal("private")));
+  val echo = http_routing.path("/echo", Array.of(http_routing.literal("echo")));
+  val binary = http_routing.path("/binary", Array.of(http_routing.literal("binary")));
+  val params = http_routing.path("/users/{id}", Array.of(http_routing.literal("users"), http_routing.param("id")));
+  val wildcard = http_routing.path("/files/*rest", Array.of(http_routing.literal("files"), http_routing.wildcard("rest")));
+  val stream = http_routing.path("/stream", Array.of(http_routing.literal("stream")));
+  val crash = http_routing.path("/crash", Array.of(http_routing.literal("crash")));
+  val linger = http_routing.path("/linger", Array.of(http_routing.literal("linger")));
+  val timeout = http_routing.path("/timeout", Array.of(http_routing.literal("timeout")));
+  val startup = http_routing.path("/startup-failure", Array.of(http_routing.literal("startup-failure")));
+  val auth = http_routing.path("/auth", Array.of(http_routing.literal("auth")));
   builder.get(startup, http.handler("BrokenStartup")).unwrap();
   builder.get(shared, http.handler("SharedReply")).unwrap();
   builder.get(isolated, http.handler("PrivateReply")).unwrap();
@@ -139,7 +144,7 @@ pub susp fnc main(): void {
   stdio.println(server.port);
   loop {
     val request = await server.accept();
-    if request.target == "/__stop" do
+    if request.target eq "/__stop" do
       await request.respond(200, "text/plain", "stopping");
       break;
     fi

@@ -9,5 +9,5 @@ if [[ ! -f "$source_dir/target/classpath.txt" ]]; then
   echo 'Build core with: mvn -q -DskipTests package dependency:build-classpath -Dmdep.outputFile=target/classpath.txt' >&2
   exit 69
 fi
-exec "$java_bin" --enable-native-access=ALL-UNNAMED -Dpolyglot.engine.WarnInterpreterOnly=false \
+exec "$java_bin" --enable-native-access=ALL-UNNAMED \
   -cp "$source_dir/target/classes:$(cat "$source_dir/target/classpath.txt")" dev.oreslang.launcher.OresMain "$@"

@@ -9,8 +9,7 @@ registration.unwrap();
 ```
 
 The pooled worker receives each request through its ordinary mailbox and claims
-that request's single-use token. Shared `actor` and isolated `isoactor` declarations
-both work. Await the response, then return; **omit `self.end()`** to reuse the worker.
+that request's single-use token. Shared `define actor` and `define isolated actor` declarations select the execution domain. Await the response, then return; **omit `self.end()`** to reuse the worker.
 Actor fields persist; keep request-specific data local and clear any application
 state that should not survive a request. No direct invocation bypasses mailboxes.
 

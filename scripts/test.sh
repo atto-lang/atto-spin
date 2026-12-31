@@ -5,7 +5,9 @@ compiler="${ORESLANG_COMPILER:-$root/scripts/compiler.sh}"
 # Single fail-closed admission guard shared with compiler launcher and CI.
 bash "$root/scripts/check-pins.sh"
 export ORESLANG_COMPILER="$compiler"
-bash "$root/dependencies/http-routing/scripts/test.sh"
+# The router's own test.sh requires its historical compiler. Replay every
+# pinned router golden with Spin's already authenticated compiler instead.
+bash "$root/scripts/replay-router-candidate.sh" "$compiler" "$(git -C "$root" show HEAD:SOURCE_REF)"
 "$compiler" --check --platform=server "$root/examples/mixed.atto"
 # Explicitly register the native builder regression: checking alone is not execution.
 "$compiler" --check --platform=server "$root/tests/builder_contracts_20261101.atto"

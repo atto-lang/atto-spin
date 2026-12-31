@@ -7,8 +7,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 COMPILER = os.environ.get('ORESLANG_COMPILER', 'oreslang-compiler')
 
 # Exact expected acceptance receipt after the independently merged terminal
-# middleware tests on merged Spin #35 (116 functional, 8 original wire), plus PR #41's 3 outcome checks; 25 expanded wire.
-EXPECTED_FUNCTIONAL_CHECKS = 119
+# middleware tests on merged Spin #35 (116 functional, 8 original wire), plus PR #41's 3 outcome checks
+# and 7 dot-segment checks; 25 expanded wire.
+EXPECTED_FUNCTIONAL_CHECKS = 126
 EXPECTED_RAW_WIRE_CHECKS = 25
 
 def require_condition(ok, label):
@@ -127,6 +128,13 @@ def main():
             check(req('/echo', 'POST', 'x'*2048)[0] == 413, 'body limit')
             check(req('/echo', 'POST', iter([b'a'*600,b'b'*600]))[0] == 413, 'chunked body limit')
             check(req('/users/%C0%AF')[0] == 400, 'invalid UTF-8 path')
+            # Every backend refuses decoded dot segments before middleware or
+            # a handler sees them, whether its transport or Spin does it.
+            for path in ('/users/..', '/users/%2e%2e', '/users/.%2E', '/files/a/%2E%2E/b', '/./shared', '/shared/%2e'):
+                status, headers, body = req(path)
+                check(status == 400 and 'x-spin' not in headers and 'x-actor-mode' not in headers,
+                      'decoded dot segment is refused before middleware: '+path)
+            check(req('/users/...?q=q', headers={'Cookie':'session=v'})[2] == b'...|q|v', 'three dots are an ordinary segment')
             raw_wire_checks = transport_security.run(port)
             checks += raw_wire_checks  # actual socket probes, not simulated compiler
             check(req('/crash')[0] == 500, 'actor crash cleanup')

@@ -1,6 +1,6 @@
 import module spin from "../src/spin";
 import module demo_page from "./render_support/page";
-import module http_routing from "../dependencies/http-routing/src/http_routing";
+import module http_routing from pkg "@atto-lang.http.routing/routing";
 
 // Both handlers render a fresh page in their own actor turn. Only the
 // deployment/scheduling class differs; no HttpExchange or Html is shared.
@@ -10,19 +10,19 @@ define actor SharedHomePage as
     val request = http.claim(mail.value);
     request.set_header("X-Actor-Mode", "shared");
     val page = demo_page.render(request.query("name"));
-    val Future<void> response = spin.render_html(mut request, 200, page);
+    val Future<void> response = spin.render_html(take! request, 200, page);
     await response;
     self.end();
     return;
   }
 end
 
-define isoactor HomePage as
+define isolated actor HomePage as
   susp receive(ActorMail<String> mail): void {
     val request = http.claim(mail.value);
     request.set_header("X-Actor-Mode", "isolated");
     val page = demo_page.render(request.query("name"));
-    val Future<void> response = spin.render_html(mut request, 200, page);
+    val Future<void> response = spin.render_html(take! request, 200, page);
     await response;
     self.end();
     return;
@@ -30,9 +30,9 @@ define isoactor HomePage as
 end
 
 pub susp fnc main(): void {
-  let mut builder = spin.builder();
-  val home = http_routing.path("/page", arr[http_routing.literal("page")]);
-  val shared = http_routing.path("/page/shared", arr[http_routing.literal("page"), http_routing.literal("shared")]);
+  val builder = spin.builder();
+  val home = http_routing.path("/page", Array.of(http_routing.literal("page")));
+  val shared = http_routing.path("/page/shared", Array.of(http_routing.literal("page"), http_routing.literal("shared")));
   builder.get(home, http.handler("HomePage")).unwrap();
   builder.get(shared, http.handler("SharedHomePage")).unwrap();
   val app = builder.build().unwrap();

@@ -4,7 +4,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/ores-spin-preflight.XXXXXX")"
 tmp="$(cd "$tmp" && pwd -P)"
 trap 'rm -rf "$tmp"' EXIT
-mkdir -p "$tmp/compiler-source" "$tmp/router" "$tmp/project/scripts" "$tmp/project/tests" "$tmp/project/examples" "$tmp/project/dependencies"
+mkdir -p "$tmp/compiler-source" "$tmp/router" "$tmp/otel" "$tmp/project/scripts" "$tmp/project/tests" "$tmp/project/examples" "$tmp/project/dependencies"
 git -C "$tmp/compiler-source" init -q
 printf 'compiler source\n' > "$tmp/compiler-source/tracked"
 printf 'target/\n' > "$tmp/compiler-source/.gitignore"
@@ -12,11 +12,22 @@ git -C "$tmp/compiler-source" add tracked .gitignore
 git -C "$tmp/compiler-source" -c user.name=Audit -c user.email=audit@example.invalid commit -qm init
 ref="$(git -C "$tmp/compiler-source" rev-parse HEAD)"
 git -C "$tmp/router" init -q
-mkdir -p "$tmp/router/scripts"
-printf '#!/usr/bin/env bash\nexit 0\n' > "$tmp/router/scripts/test.sh"
+mkdir -p "$tmp/router/scripts" "$tmp/router/tests"
+# A different upstream pin used to make Spin's preflight impossible to satisfy.
+printf '%040d\n' 42 > "$tmp/router/SOURCE_REF"
+printf '#!/usr/bin/env bash\nexit 65\n' > "$tmp/router/scripts/test.sh"
+printf 'semantics fixture\n' > "$tmp/router/tests/router_semantics.atto"
+printf 'SEMANTICS_OK\n' > "$tmp/router/tests/expected.txt"
+printf 'router case fixture\n' > "$tmp/router/tests/guest_match.atto"
+printf 'ROUTER_CASE_OK\n' > "$tmp/router/tests/guest_match.expected"
 printf 'router\n' > "$tmp/router/tracked"
 git -C "$tmp/router" add .
 git -C "$tmp/router" -c user.name=Audit -c user.email=audit@example.invalid commit -qm init
+git -C "$tmp/otel" init -q
+printf 'otel\n' > "$tmp/otel/tracked"
+git -C "$tmp/otel" add tracked
+git -C "$tmp/otel" -c user.name=Audit -c user.email=audit@example.invalid commit -qm init
+cp "$root/scripts/replay-router-candidate.sh" "$tmp/project/scripts/"
 cp "$root/scripts/test.sh" "$tmp/project/scripts/test.sh"
 cp "$root/scripts/check-pins.sh" "$tmp/project/scripts/check-pins.sh"
 cp "$root/scripts/compiler.sh" "$tmp/project/scripts/compiler.sh"
@@ -35,7 +46,11 @@ printf '%s\n' "$*" >> "$PREFLIGHT_COMPILER_CALLS"
 check_only=0
 if [[ "${1:-}" = '--check' ]]; then check_only=1; shift; fi
 [[ "$#" = 2 && "$1" = '--platform=server' && -f "$2" ]]
-if [[ "$check_only" = 0 && "$2" == */tests/html_render.atto ]]; then
+if [[ "$check_only" = 0 && "$2" == */tests/router_semantics.atto ]]; then
+  echo SEMANTICS_OK
+elif [[ "$check_only" = 0 && "$2" == */tests/guest_match.atto ]]; then
+  echo "${PREFLIGHT_MOCK_ROUTER_RESULT:-ROUTER_CASE_OK}"
+elif [[ "$check_only" = 0 && "$2" == */tests/html_render.atto ]]; then
   echo "${PREFLIGHT_MOCK_RENDER_RESULT:-HTML_RENDER_OK}"
 fi
 COMPILER
@@ -54,6 +69,7 @@ JAVA
 chmod +x "$tmp/fake-java"
 git -C "$tmp/project" init -q
 git -C "$tmp/project" -c protocol.file.allow=always submodule add -q "$tmp/router" dependencies/http-routing
+git -C "$tmp/project" -c protocol.file.allow=always submodule add -q "$tmp/otel" dependencies/otel
 git -C "$tmp/project" add .
 git -C "$tmp/project" -c user.name=Audit -c user.email=audit@example.invalid commit -qm fixture
 export ORESLANG_COMPILER="$tmp/compiler" ORESLANG_SOURCE_DIR="$tmp/compiler-source"
@@ -73,6 +89,10 @@ expect_failure() {
 }
 run >/dev/null
 cat > "$tmp/expected-calls" <<EXPECTED
+--check --platform=server $tmp/project/dependencies/http-routing/tests/router_semantics.atto
+--platform=server $tmp/project/dependencies/http-routing/tests/router_semantics.atto
+--check --platform=server $tmp/project/dependencies/http-routing/tests/guest_match.atto
+--platform=server $tmp/project/dependencies/http-routing/tests/guest_match.atto
 --check --platform=server $tmp/project/examples/mixed.atto
 --check --platform=server $tmp/project/tests/builder_contracts_20261101.atto
 --platform=server $tmp/project/tests/builder_contracts_20261101.atto
@@ -83,6 +103,9 @@ cat > "$tmp/expected-calls" <<EXPECTED
 EXPECTED
 diff -u "$tmp/expected-calls" "$PREFLIGHT_COMPILER_CALLS"
 # A compiler invocation that exits zero but returns the wrong guest output is a failure.
+export PREFLIGHT_MOCK_ROUTER_RESULT=WRONG_ROUTER_GOLDEN
+expect_failure 'WRONG_ROUTER_GOLDEN'
+unset PREFLIGHT_MOCK_ROUTER_RESULT
 export PREFLIGHT_MOCK_RENDER_RESULT=WRONG_GOLDEN
 expect_failure 'Native HTML golden test failed'
 unset PREFLIGHT_MOCK_RENDER_RESULT
@@ -132,6 +155,19 @@ if run_launcher >/dev/null 2>&1; then echo 'Launcher accepted staged router gitl
 git -C "$tmp/project" reset -q HEAD -- dependencies/http-routing
 expect_failure 'Router revision differs from committed gitlink'
 git -C "$router" checkout -q --detach "$old_router_ref"
+otel="$tmp/project/dependencies/otel"
+old_otel_ref="$(git -C "$otel" rev-parse HEAD)"
+printf 'dirty\n' >> "$otel/tracked"
+expect_failure 'Otel checkout must be clean'
+git -C "$otel" restore tracked
+printf 'second\n' >> "$otel/tracked"
+git -C "$otel" add tracked
+git -C "$otel" -c user.name=Audit -c user.email=audit@example.invalid commit -qm second
+expect_failure 'Otel revision differs from committed gitlink'
+git -C "$tmp/project" add dependencies/otel
+expect_failure 'Otel index gitlink differs from committed tree'
+git -C "$tmp/project" restore --staged dependencies/otel
+git -C "$otel" checkout -q --detach "$old_otel_ref"
 git -C "$tmp/project" add dependencies/http-routing
 run >/dev/null
 printf 'modified application fixture\n' >> "$tmp/project/examples/mixed.atto"
@@ -203,4 +239,25 @@ if MOCK_MAVEN_FAIL=1 run_native_mock > /dev/null 2>&1; then
   exit 1
 fi
 echo 'Spin clean compiler rebuild orchestration mocks: PASS (not native execution)'
+# A failed .NET graph check must stop prepare_net before it builds or returns
+# an executable, although command substitution clears errexit.
+sed -n '/^prepare_net() {$/,/^}$/p' "$root/scripts/replay-native-portable.sh" > "$tmp/prepare-net.sh"
+[[ -s "$tmp/prepare-net.sh" ]] || { echo 'prepare_net not found' >&2; exit 1; }
+cat > "$tmp/run-prepare-net.sh" <<'PREPARE'
+set -euo pipefail
+run() { printf '%s\n' "$*" >> "$PREPARE_NET_RECORD"; return 7; }
+adapter=mock-adapter compiler_root="$PWD" compiler_sha=none cache="$PWD" ATTO_NET_SOURCE_RID=mock
+source "$1"
+executable="$(prepare_net "$PWD/guest.atto")"
+printf 'accepted %s\n' "$executable"
+PREPARE
+export PREPARE_NET_RECORD="$tmp/prepare-net-record"
+if bash "$tmp/run-prepare-net.sh" "$tmp/prepare-net.sh" > /dev/null 2>&1; then
+  echo 'prepare_net accepted a failed graph check' >&2
+  exit 1
+fi
+[[ "$(cat "$PREPARE_NET_RECORD")" == 'mock-adapter --check --platform=server '* && "$(wc -l < "$PREPARE_NET_RECORD")" -eq 1 ]] || {
+  echo 'prepare_net continued after a failed graph check' >&2
+  exit 1
+}
 echo "Spin compiler/router provenance preflight: PASS"

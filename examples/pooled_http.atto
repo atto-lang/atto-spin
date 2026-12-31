@@ -1,0 +1,54 @@
+import module spin from "../src/spin.atto";
+import module http_routing from pkg "@atto-lang.http.routing/routing";
+
+// Bounded reusable actors retain only actor-owned state. Request-specific
+// transport capabilities and body data remain inside each receive.
+define actor PooledEcho as
+  state {
+    let String identity = "";
+    let int uses = 0;
+  }
+
+  on_start(): void using state.write {
+    val identity = process.unique_id();
+    self.handle_state(critical-write |s| -> {
+      set s.identity <- identity;
+    });
+  }
+
+  susp receive(ActorMail<String> mail): void using state.read, state.write {
+    val request = http.claim(mail.value);
+    val body = await request.body_text();
+    val sequence = self.handle_state(critical-write |s| -> {
+      set s.uses <- s.uses + 1;
+      return s.uses;
+    });
+    // Copy the String out of the scoped state loan, preserving state ownership.
+    val identity = self.handle_state(critical-read |s| -> copy!! s.identity);
+    request.set_header("X-Actor-Mode", "pooled");
+    request.set_header("X-Worker", identity);
+    request.set_header("X-Receive-Sequence", to_string(sequence));
+    val Future<void> response = spin.text(take! request, 200, body);
+    await response;
+    return;
+  }
+end
+
+pub susp fnc main(): void {
+  val builder = spin.builder();
+  val path = http_routing.path("/pooled", Array.of(http_routing.literal("pooled")));
+  builder.post(path, http.handler("PooledEcho").pooled(4)).unwrap();
+  val app = builder.build().unwrap();
+  val server = http.listen("127.0.0.1", 0, 128, 1048576, 30000);
+  stdio.println(server.port);
+  loop {
+    val request = await server.accept();
+    if request.target eq "/__stop" do
+      await request.respond(200, "text/plain", "stop");
+      break;
+    fi
+    app.dispatch(take! request);
+  }
+  await server.shutdown(1000);
+  return;
+}
