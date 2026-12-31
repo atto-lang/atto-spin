@@ -16,7 +16,7 @@ java_bin="${SPIN_JAVA_BIN:-java}"
 expected="$(sed -n 's:.*<graalvm.version>\(.*\)</graalvm.version>.*:\1:p' "$src/pom.xml")"
 version="$("$java_bin" -version 2>&1)"
 if [[ -z "$expected" || "$version" != *"GraalVM $expected+"* ]]; then
-  printf 'Performance trial requires GraalVM matching compiler Truffle %s\n%s\n' "$expected" "$version" >&2
+  printf 'The Java candidate adapter requires GraalVM %s, the Truffle version the compiler pins. Found:\n%s\n' "$expected" "$version" >&2
   exit 65
 fi
 classpath="$(cat "$src/target/classpath.txt")"

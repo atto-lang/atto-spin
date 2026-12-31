@@ -239,4 +239,25 @@ if MOCK_MAVEN_FAIL=1 run_native_mock > /dev/null 2>&1; then
   exit 1
 fi
 echo 'Spin clean compiler rebuild orchestration mocks: PASS (not native execution)'
+# A failed .NET graph check must stop prepare_net before it builds or returns
+# an executable, although command substitution clears errexit.
+sed -n '/^prepare_net() {$/,/^}$/p' "$root/scripts/replay-native-portable.sh" > "$tmp/prepare-net.sh"
+[[ -s "$tmp/prepare-net.sh" ]] || { echo 'prepare_net not found' >&2; exit 1; }
+cat > "$tmp/run-prepare-net.sh" <<'PREPARE'
+set -euo pipefail
+run() { printf '%s\n' "$*" >> "$PREPARE_NET_RECORD"; return 7; }
+adapter=mock-adapter compiler_root="$PWD" compiler_sha=none cache="$PWD" ATTO_NET_SOURCE_RID=mock
+source "$1"
+executable="$(prepare_net "$PWD/guest.atto")"
+printf 'accepted %s\n' "$executable"
+PREPARE
+export PREPARE_NET_RECORD="$tmp/prepare-net-record"
+if bash "$tmp/run-prepare-net.sh" "$tmp/prepare-net.sh" > /dev/null 2>&1; then
+  echo 'prepare_net accepted a failed graph check' >&2
+  exit 1
+fi
+[[ "$(cat "$PREPARE_NET_RECORD")" == 'mock-adapter --check --platform=server '* && "$(wc -l < "$PREPARE_NET_RECORD")" -eq 1 ]] || {
+  echo 'prepare_net continued after a failed graph check' >&2
+  exit 1
+}
 echo "Spin compiler/router provenance preflight: PASS"

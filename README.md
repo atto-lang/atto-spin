@@ -155,7 +155,8 @@ Hooks run in registration order after routing metadata/captures are attached,
 including for framework-generated errors and OPTIONS. On an unmatched request,
 `operation_id` is set **before** middleware to `spin.404`, `spin.405`,
 `spin.414`, or `spin.204` (automatic OPTIONS), with pipeline/contract IDs
-set to -1. Middleware must apply any global security policy independently of
+set to -1. A request path with a decoded `.` or `..` segment is malformed: it
+gets HTTP 400 before any hook runs, like invalid UTF-8. Middleware must apply any global security policy independently of
 route-specific metadata; no route match does not imply authorization.
 Return true to continue;
 return false after scheduling a response to stop dispatch. A hook returning

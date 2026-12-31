@@ -41,9 +41,10 @@ def fixture(name):
             try:
                 deadline = time.monotonic() + 45
                 while True:
-                    lines = stdout.read_text().splitlines()
-                    if lines and lines[0].isdigit():
-                        port = int(lines[0])
+                    # Wait for the newline: a prefix of the port is also digits.
+                    first, newline, _ = stdout.read_text().partition('\n')
+                    if newline and first.strip().isdigit():
+                        port = int(first)
                         if not 0 < port <= 65535:
                             raise AssertionError('Invalid guest listener port')
                         break
@@ -74,10 +75,14 @@ def complete(guest, folder, port):
 
 def profile_pool():
     with fixture('profiled-pooled-server.atto') as (guest, folder, port):
-        modes = ['shared', 'isolated'] * 32
+        # Twice the pool size per mode, so fresh actors per request would show
+        # 64 identities and exceed the bound of 32.
+        per_mode = 64
+        modes = ['shared', 'isolated'] * per_mode
         with concurrent.futures.ThreadPoolExecutor(max_workers=16) as pool:
             responses = list(pool.map(lambda mode: request(port, '/' + mode, profile=True), modes))
         workers = {mode: set() for mode in set(modes)}
+        first_uses = dict.fromkeys(workers, 0)
         for mode, (status, headers, body) in zip(modes, responses):
             if (status, headers.get('x-actor-mode'), body) != (200, mode, b'ok\n'):
                 raise AssertionError(f'Unexpected profiled {mode} response')
@@ -85,23 +90,26 @@ def profile_pool():
             if not worker or headers.get('x-reused') not in ('yes', 'no'):
                 raise AssertionError('Missing actual pooled actor identity or reuse flag')
             workers[mode].add(worker)
+            first_uses[mode] += headers['x-reused'] == 'no'
         if any(not 1 <= len(identities) <= 32 for identities in workers.values()):
             raise AssertionError('Profiled actor pool exceeded its configured ownership bound')
+        if any(first_uses[mode] != len(identities) for mode, identities in workers.items()):
+            raise AssertionError('Each pooled actor must report exactly one first use')
         if workers['shared'] & workers['isolated']:
             raise AssertionError('Cross-domain pooled actor identity collision')
         lines = complete(guest, folder, port)
         accepted, rejected, completed, active, peak = counters(lines, 'SERVER_COUNTERS', 5)
-        if (accepted, rejected, completed, active) != (65, 0, 65, 0) or not 1 <= peak <= accepted:
+        if (accepted, rejected, completed, active) != (len(modes) + 1, 0, len(modes) + 1, 0) or not 2 <= peak <= accepted:
             raise AssertionError('Unexpected profiled pool retirement counters')
         # Reuse the original telemetry oracle: every sampled request must have
         # all 11 timing phases and the exact pre-dispatch timing decomposition.
-        (folder / 'result.json').write_text(json.dumps({'sampled_requests': 64, 'profile_schema': 2}))
+        (folder / 'result.json').write_text(json.dumps({'sampled_requests': len(modes), 'profile_schema': 2}))
         spec = importlib.util.spec_from_file_location('spin_profile', ROOT / 'scripts/summarize-profile.py')
         summary = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(summary)
         phases = summary.summarize(folder)
         for phase in ('routing.dispatch', 'actor.prepare', 'response.await'):
-            if phases['warm.' + phase]['count'] != 64:
+            if phases['warm.' + phase]['count'] != len(modes):
                 raise AssertionError(f'Incomplete {phase} samples')
         print(json.dumps({'fixture': 'profiled-pooled-server.atto', 'responses': len(modes),
                           'samples': phases['warm.routing.dispatch']['count'],

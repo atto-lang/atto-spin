@@ -64,6 +64,7 @@ trap collect_receipts EXIT
 # guest startup, never a cold compiler build or NativeAOT link. The adapters
 # authenticate each source again and verify the resulting cached executable.
 prepare_net() {
+    set -e # The caller's $(...) clears errexit; a failed check or build must stop here.
     local source=$1 graph package tree target binary
     graph="$(run "$adapter" --check --platform=server "$source" | python3 -c 'import json,sys; print(json.load(sys.stdin)["graph_sha256"])')"
     [[ "$graph" =~ ^[0-9a-f]{64}$ ]]

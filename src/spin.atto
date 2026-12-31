@@ -18,8 +18,8 @@ define pub module spin as
     susp receive(ActorMail<String> mail): void {
       val request = http.claim(mail.value);
       val String operation = request.operation_id;
-      val int status = operation eq "spin.404" ? 404 : operation eq "spin.414" ? 414 : operation eq "spin.204" ? 204 : operation eq "spin.405" ? 405 : 500;
-      val String body = status == 404 ? "Not Found" : status == 414 ? "URI Too Long" : status == 204 ? "" : status == 405 ? "Method Not Allowed" : "Internal Server Error";
+      val int status = operation eq "spin.400" ? 400 : operation eq "spin.404" ? 404 : operation eq "spin.414" ? 414 : operation eq "spin.204" ? 204 : operation eq "spin.405" ? 405 : 500;
+      val String body = status == 400 ? "Bad Request" : status == 404 ? "Not Found" : status == 414 ? "URI Too Long" : status == 204 ? "" : status == 405 ? "Method Not Allowed" : "Internal Server Error";
       request.set_header("X-Spin-Responder", "actor");
       await request.respond(status, "text/plain; charset=utf-8", body);
       return;
@@ -96,7 +96,15 @@ define pub module spin as
       try {
         val Array<String> segments = new Array<String>();
         for (let int i = 0; i < exchange.path_size; set i++) {
-          segments.add(exchange.path_at(i));
+          val String segment = exchange.path_at(i);
+          // A decoded "." or ".." is a malformed path, like invalid UTF-8.
+          // Some native transports deliver it, so refuse it here, before any
+          // hook or handler can use it as a capture.
+          if segment eq "." || segment eq ".." do
+            self.framework_reply(borrow! exchange, "spin.400");
+            return;
+          fi
+          segments.add(segment);
         }
         val decision = self.router.resolve(exchange.method, http_routing.request_path(segments));
         if decision.is_match() do
