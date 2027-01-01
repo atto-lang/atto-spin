@@ -21,7 +21,7 @@ pinned to compiler, router, and telemetry snapshots; it is not a published stabl
 
 ## Run the mixed actor example
 
-Check [native application CI](.github/workflows/native-spin.yml) for the three AOT adapters. The Java commands below use the pinned JVM compiler candidate. Use a matching GraalVM JDK 25, Maven and a C compiler from a clean Spin checkout. The C compiler builds the library that holds actor state; without it an actor cannot start. The server binds an available loopback port and prints its number.
+Check [native application CI](.github/workflows/native-spin.yml) for the native executables of all four backends. The Java commands below use the pinned JVM compiler candidate. Use a matching GraalVM JDK 25, Maven and a C compiler from a clean Spin checkout. The C compiler builds the library that holds actor state; without it an actor cannot start. The server binds an available loopback port and prints its number.
 
 ```sh
 git submodule update --init --recursive
@@ -307,7 +307,10 @@ runs the real HTTP, rendering, mixed-actor, six-profile, and profiled/sustained
 pool suites on one and four configured shared carriers. The workflow preserves
 source revisions, native object or NativeAOT build receipts, and executed guest
 logs for review. It runs on pull requests, main updates and manual dispatch.
-The pinned Java acceptance workflows remain separate.
+Java has its own job there: the pinned compiler turns the HTTP programs into native
+executables with GraalVM Native Image, without a JVM or a JIT at run time, and the same
+HTTP, rendering, mixed-actor and actor-profile clients run on one and four carriers.
+The other Java programs run on the JVM in the separate acceptance workflow.
 
 For a local compiler built from the same exact checkout, use
 `scripts/replay-native-portable.sh BACKEND SPIN_SHA COMPILER_DIR COMPILER_SHA
