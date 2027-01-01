@@ -31,7 +31,7 @@ define pub module spin as
     val http_routing.PathPattern pattern;
     val int pipeline;
     val int contract_id;
-    pub constructor(take! HttpHandler handler, take! http_routing.PathPattern pattern, int pipeline, int contract_id) {
+    pub constructor(rebind HttpHandler handler, rebind http_routing.PathPattern pattern, int pipeline, int contract_id) {
       self.handler = take! handler;
       self.pattern = take! pattern;
       self.pipeline = pipeline;
@@ -69,7 +69,7 @@ define pub module spin as
     val Array<Binding> bindings;
     val Array<Middleware> middleware;
     val HttpHandler framework_response;
-    pub constructor(take! http_routing.Router router, take! Array<Binding> bindings, take! Array<Middleware> middleware) {
+    pub constructor(rebind http_routing.Router router, rebind Array<Binding> bindings, rebind Array<Middleware> middleware) {
       self.router = take! router;
       self.bindings = take! bindings;
       self.middleware = take! middleware;
@@ -92,7 +92,7 @@ define pub module spin as
       return;
     }
 
-    pub dispatch(take! HttpExchange mut exchange) -> void {
+    pub dispatch(mut HttpExchange exchange) -> void {
       try {
         val Array<String> segments = new Array<String>();
         for (let int i = 0; i < exchange.path_size; set i++) {
@@ -187,14 +187,14 @@ define pub module spin as
       self.middleware_slot = take! middleware;
     }
 
-    pub use(take! Middleware hook) -> Result<bool, String> {
+    pub use(rebind Middleware hook) -> Result<bool, String> {
       if self.built do return Err("builder already consumed"); fi
       val hooks = borrow! mut self.middleware_slot[0];
       hooks.add(take! hook);
       return Ok(true);
     }
 
-    pub route(String method, http_routing.PathPattern path, take! HttpHandler handler,
+    pub route(String method, http_routing.PathPattern path, rebind HttpHandler handler,
               int pipeline, int contract_id, String operation) -> Result<bool, String> {
       if self.built do return Err("builder already consumed"); fi
       val int binding_index = self.binding_slot[0].size;
@@ -204,10 +204,10 @@ define pub module spin as
       bindings.add(new Binding(take! handler, path.copy(), pipeline, contract_id));
       return Ok(true);
     }
-    pub get(http_routing.PathPattern path, take! HttpHandler handler) -> Result<bool, String> {
+    pub get(http_routing.PathPattern path, rebind HttpHandler handler) -> Result<bool, String> {
       return self.route("GET", path, take! handler, -1, -1, "");
     }
-    pub post(http_routing.PathPattern path, take! HttpHandler handler) -> Result<bool, String> {
+    pub post(http_routing.PathPattern path, rebind HttpHandler handler) -> Result<bool, String> {
       return self.route("POST", path, take! handler, -1, -1, "");
     }
     pub build() -> Result<Application, String> {
@@ -235,23 +235,23 @@ define pub module spin as
   }
 
   pub fnc builder() -> Builder { return new Builder(); }
-  pub fnc text(take! HttpExchange mut exchange, int status, String body) -> Future<void> {
+  pub fnc text(mut HttpExchange exchange, int status, String body) -> Future<void> {
     return spin_http_text.text(take! exchange, status, body);
   }
-  pub fnc html(take! HttpExchange mut exchange, int status, String body) -> Future<void> {
+  pub fnc html(mut HttpExchange exchange, int status, String body) -> Future<void> {
     return exchange.respond(status, "text/html; charset=utf-8", body);
   }
   // Escape untrusted text using fixed-tag native Html nodes; response stays
   // actor-owned and single-use, never a separate writer.
-  pub fnc render_html(take! HttpExchange mut exchange, int status, spin_html.Html page) -> Future<void> {
+  pub fnc render_html(mut HttpExchange exchange, int status, spin_html.Html page) -> Future<void> {
     exchange.set_header("X-Content-Type-Options", "nosniff");
     return exchange.respond(status, "text/html; charset=utf-8", page.markup());
   }
   // Serialized JSON comes from the application's chosen serialization library.
-  pub fnc json(take! HttpExchange mut exchange, int status, String body) -> Future<void> {
+  pub fnc json(mut HttpExchange exchange, int status, String body) -> Future<void> {
     return exchange.respond(status, "application/json", body);
   }
-  pub fnc redirect(take! HttpExchange mut exchange, String location) -> Future<void> {
+  pub fnc redirect(mut HttpExchange exchange, String location) -> Future<void> {
     exchange.set_header("Location", location);
     return exchange.respond(303, "text/plain; charset=utf-8", "");
   }

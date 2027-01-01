@@ -163,13 +163,27 @@ the default read-only borrow:
 | --- | --- |
 | `f(value)` | The default: `f` reads `value` and the caller keeps it |
 | `f(borrow! value)` | `f` declares the parameter `mut`, so it needs exclusive access for the call |
-| `f(take! value)` | `f` declares the parameter `take!` and becomes the owner |
+| `f(take! value)` | `f` declares the parameter `mut` or `rebind` and becomes the owner |
 | `f(share! value)` | Pass a shared handle |
 | `f(copy! value)` | Pass a copy, where the type permits it |
 
 The compiler rejects a plain argument for a `mut` parameter, so
 `hook.handle(borrow! exchange)` keeps its marker: `handle` declares
-`mut HttpExchange`. The [implicit borrowing contract](https://github.com/atto-lang/atto-spec/blob/main/language/implicit-argument-borrow-v1.md)
+`mut HttpExchange`.
+
+Signatures never contain `borrow!`, `take!`, `share!` or `copy!`; those belong to
+the call. When a function keeps a `mut` or `rebind` parameter, for example by
+storing or answering it, the call has to use `take!`:
+
+```atto
+pub fnc text(mut HttpExchange exchange, int status, String body) -> Future<void>
+
+val reply = spin.text(take! request, 200, body);    // text answers the request
+val reply = spin.text(borrow! request, 200, body);  // E_OWNERSHIP
+```
+
+Declare a parameter `rebind` when the function keeps it but does not change it,
+and `mut` when it also changes it. The [implicit borrowing contract](https://github.com/atto-lang/atto-spec/blob/main/language/implicit-argument-borrow-v1.md)
 and [ownership chapter](https://github.com/atto-lang/atto-spec/blob/main/spec/04-ownership-and-memory.md)
 define these rules.
 
