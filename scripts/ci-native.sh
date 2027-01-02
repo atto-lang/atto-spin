@@ -29,7 +29,7 @@ command -v mvn >/dev/null 2>&1 || {
 # Regenerate classes and dependency classpath from the exact pinned source.
 (
   cd "$source_dir"
-  mvn -B -ntp -q -DskipTests clean package dependency:build-classpath \
+  mvn -B -ntp -q -DskipTests clean package org.apache.maven.plugins:maven-dependency-plugin:3.7.0:build-classpath \
     -Dmdep.outputFile=target/classpath.txt
   sh scripts/build-native-thread.sh
 )

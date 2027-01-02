@@ -6,7 +6,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 bash "$root/scripts/check-pins.sh"
 source_dir="$(cd "$ORESLANG_SOURCE_DIR" && pwd -P)"
 if [[ ! -f "$source_dir/target/classpath.txt" ]]; then
-  echo 'Build core with: mvn -q -DskipTests package dependency:build-classpath -Dmdep.outputFile=target/classpath.txt' >&2
+  echo 'Build core with: mvn -q -DskipTests package org.apache.maven.plugins:maven-dependency-plugin:3.7.0:build-classpath -Dmdep.outputFile=target/classpath.txt' >&2
   exit 69
 fi
 # Actor state lives in native memory, so the guest cannot start without this library.

@@ -233,7 +233,7 @@ native_mock_output="$(run_native_mock)"
   echo 'Fresh-build acceptance mock did not reach final gate' >&2
   exit 1
 }
-grep -Fx -- '-B -ntp -q -DskipTests clean package dependency:build-classpath -Dmdep.outputFile=target/classpath.txt' "$MOCK_MAVEN_RECORD" >/dev/null || {
+grep -Fx -- '-B -ntp -q -DskipTests clean package org.apache.maven.plugins:maven-dependency-plugin:3.7.0:build-classpath -Dmdep.outputFile=target/classpath.txt' "$MOCK_MAVEN_RECORD" >/dev/null || {
   echo 'Native acceptance did not clean and rebuild the pinned compiler' >&2
   exit 1
 }

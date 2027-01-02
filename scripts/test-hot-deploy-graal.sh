@@ -9,7 +9,7 @@ pin="$(git -C "$root" show HEAD:GRAAL_HOT_DEPLOY_REF)"
 [[ "$(git -C "$src" rev-parse HEAD)" == "$pin" ]]
 [[ -z "$(git -C "$src" status --porcelain --untracked-files=all --ignore-submodules=none)" ]]
 [[ ! -L "$src/target" ]]
-(cd "$src" && mvn -B -ntp -q -DskipTests clean package dependency:build-classpath -Dmdep.outputFile=target/classpath.txt)
+(cd "$src" && mvn -B -ntp -q -DskipTests clean package org.apache.maven.plugins:maven-dependency-plugin:3.7.0:build-classpath -Dmdep.outputFile=target/classpath.txt)
 cp="$src/target/classes:$(cat "$src/target/classpath.txt")"
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
