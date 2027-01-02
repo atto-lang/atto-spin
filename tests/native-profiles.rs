@@ -1,6 +1,7 @@
 //! Black-box checks for precompiled Spin server, render and profiled concurrent guests.
 //! cargo build --locked --manifest-path tests/native-profiles/Cargo.toml
 //! native-profiles {server|burst|render|concurrent|pooled} /absolute/path/to/guest [guest arguments...]
+//! native-profiles verify-pooled < receipt.json
 #[path = "native-profiles/server.rs"]
 mod server;
 use serde_json::{json, Value};
@@ -293,6 +294,15 @@ fn run() -> Result<()> {
         invalid("usage: native-profiles {server|burst|render|concurrent|pooled} /absolute/guest [guest arguments...]")
     };
     let mode = args.next().ok_or_else(usage)?;
+    if mode == "verify-pooled" {
+        if args.next().is_some() {
+            return Err(invalid(
+                "usage: native-profiles verify-pooled < receipt.json",
+            ));
+        }
+        println!("{}", server::pooled::verify_receipt(io::stdin().lock())?);
+        return Ok(());
+    }
     let mode = match mode.to_str() {
         Some(name @ ("server" | "burst" | "render" | "concurrent" | "pooled")) => name,
         _ => return Err(usage()),
