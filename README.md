@@ -28,7 +28,7 @@ git clone https://github.com/atto-lang/atto-source.graal.git ../atto-source.graa
 export SPIN_JAVA_CHECKOUT="$(cd ../atto-source.graal && pwd -P)"
 export SPIN_JAVA_SHA="$(cat GRAAL_RUNTIME_REF)"
 git -C "$SPIN_JAVA_CHECKOUT" checkout --detach "$SPIN_JAVA_SHA"
-(cd "$SPIN_JAVA_CHECKOUT" && mvn -q -DskipTests clean package dependency:build-classpath -Dmdep.outputFile=target/classpath.txt && sh scripts/build-native-thread.sh)
+(cd "$SPIN_JAVA_CHECKOUT" && mvn -q -DskipTests clean package org.apache.maven.plugins:maven-dependency-plugin:3.7.0:build-classpath -Dmdep.outputFile=target/classpath.txt && sh scripts/build-native-thread.sh)
 export ORESLANG_COMPILER="$PWD/scripts/adapters/graal-guest.sh"
 bash tests/mixed-http.sh
 "$ORESLANG_COMPILER" --platform=server --allow-net=127.0.0.1:0 examples/mixed.atto

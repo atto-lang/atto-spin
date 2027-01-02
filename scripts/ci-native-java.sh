@@ -29,7 +29,7 @@ printf 'compiler=atto-source.java execution=%s commit=%s tree=%s\n' "$execution"
 (
   cd "$compiler"
   bash scripts/verify-native-image-component-version.sh
-  mvn -B -ntp -q -DskipTests clean package dependency:build-classpath -Dmdep.outputFile=target/classpath.txt
+  mvn -B -ntp -q -DskipTests clean package org.apache.maven.plugins:maven-dependency-plugin:3.7.0:build-classpath -Dmdep.outputFile=target/classpath.txt
   sh scripts/build-native-thread.sh
 ) 2>&1 | tee "$output/compiler-build.log"
 
