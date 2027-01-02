@@ -309,7 +309,11 @@ logs for review. It runs on pull requests, main updates and manual dispatch.
 Java has its own job there: the pinned compiler turns the HTTP programs into native
 executables with GraalVM Native Image, without a JVM or a JIT at run time, and the same
 HTTP, rendering, mixed-actor and actor-profile clients run on one and four carriers.
-The other Java programs run on the JVM in the separate acceptance workflow.
+The direct Java classfile and hosted Graal jobs also run the profiled pooled
+server. Each execution mode uses the same Rust client at one and four control
+workers. Each run must return 128 complete traces with 11 timings apiece and
+retire all 129 requests, including the shutdown request. These correctness
+checks are separate from the sustained throughput benchmark.
 
 For a local compiler built from the same exact checkout, use
 `scripts/replay-native-portable.sh BACKEND SPIN_SHA COMPILER_DIR COMPILER_SHA

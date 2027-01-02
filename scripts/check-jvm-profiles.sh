@@ -36,7 +36,7 @@ else
     rustc --edition=2021 -D warnings --test scripts/adapters/java-classfile.rs -o "$output/tests"
     "$output/tests"
     rustc --edition=2021 -D warnings scripts/adapters/java-classfile.rs -o "$adapter"
-    for source in tests/{server,profiled-concurrent-server}.atto examples/{render,mixed,unary_http,serial_concurrent,pooled_http}.atto; do
+    for source in tests/{server,profiled-concurrent-server,profiled-pooled-server}.atto examples/{render,mixed,unary_http,serial_concurrent,pooled_http}.atto; do
         "$adapter" --prepare "$source"
     done
     (cd "$SPIN_JAVA_CLASSES" && find . -name '*.class' -print0 | xargs -0 sha256sum)

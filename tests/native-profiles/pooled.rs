@@ -5,6 +5,7 @@ use std::{collections::BTreeMap, sync::Barrier, thread};
 
 const REQUESTS: usize = 128;
 const CLIENTS: usize = 16;
+const WORKER_LIMIT: usize = 32;
 const NAMES: [&str; 11] = [
     "http.admission_to_queue",
     "http.queue",
@@ -32,7 +33,7 @@ impl Workers {
     }
 
     fn count(&self) -> Result<usize> {
-        if !(1..=32).contains(&self.0.len()) || self.0.values().any(|&n| n != 1) {
+        if !(1..=WORKER_LIMIT).contains(&self.0.len()) || self.0.values().any(|&n| n != 1) {
             return Err(invalid("pool overflow or invalid first-use count"));
         }
         Ok(self.0.len())
@@ -168,6 +169,31 @@ pub(crate) fn receipt([shared, isolated]: [usize; 2], lines: Vec<String>) -> Res
     )
 }
 
+/// Validate one archived trial or the output of one CI invocation. The live
+/// client separately validates every response, trace phase and actor identity.
+pub(crate) fn verify_receipt(reader: impl std::io::Read) -> Result<Value> {
+    let report: Value = serde_json::from_reader(reader).map_err(|e| invalid(e.to_string()))?;
+    let count = |key: &str| {
+        report[key]
+            .as_u64()
+            .and_then(|n| usize::try_from(n).ok())
+            .unwrap_or(0)
+    };
+    if report["fixture"] != "profiled-pooled-server.atto"
+        || report["result"] != "PASS"
+        || report["traces"] != REQUESTS
+        || report["metrics"] != REQUESTS * NAMES.len()
+        || report["completed"] != REQUESTS + 1
+        || report["active"] != 0
+        || !(2..=REQUESTS + 1).contains(&count("peak_active"))
+        || !(1..=WORKER_LIMIT).contains(&count("shared_workers"))
+        || !(1..=WORKER_LIMIT).contains(&count("isolated_workers"))
+    {
+        return Err(invalid(format!("invalid pooled receipt {report}")));
+    }
+    Ok(report)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -198,7 +224,10 @@ mod tests {
                 lines.push(json!({"schema":"oreslang-otel.v1","signal":"metric","ores_trace_id":id.to_string(),"name":NAMES[phase],"value":if phase==4 {4} else {1}}).to_string());
             }
         }
-        assert_eq!(receipt([8, 8], lines.clone()).unwrap()["metrics"], 1408);
+        let report = receipt([8, 8], lines.clone()).unwrap();
+        assert_eq!(report["metrics"], 1408);
+        let json = report.to_string();
+        assert_eq!(verify_receipt(json.as_bytes()).unwrap(), report);
         for (from, to) in [
             ("129", "128"),
             ("response.await", "actor.prepare"),
@@ -212,6 +241,43 @@ mod tests {
         }
         lines.retain(|line| !line.contains("\"ores_trace_id\":\"0\""));
         assert!(receipt([8, 8], lines).is_err());
+    }
+
+    #[test]
+    fn archived_trial_requires_exactly_one_complete_pooled_receipt() {
+        let report = json!({
+            "fixture": "profiled-pooled-server.atto", "result": "PASS",
+            "completed": 129, "active": 0, "peak_active": 2,
+            "traces": 128, "metrics": 1408, "shared_workers": 1, "isolated_workers": 32
+        });
+        let json = report.to_string();
+        assert_eq!(verify_receipt(json.as_bytes()).unwrap(), report);
+        for bad in [String::new(), "{}".into(), format!("{json}\n{json}")] {
+            assert!(verify_receipt(bad.as_bytes()).is_err());
+        }
+        for (key, wrong) in [
+            ("fixture", json!("profiled-concurrent-server.atto")),
+            ("result", json!("FAIL")),
+            ("completed", json!(128)),
+            ("active", json!(1)),
+            ("peak_active", json!(1)),
+            ("traces", json!(127)),
+            ("metrics", json!(1407)),
+            ("shared_workers", json!(33)),
+            ("isolated_workers", json!(0)),
+        ] {
+            let mut damaged = report.clone();
+            damaged.as_object_mut().unwrap().remove(key);
+            assert!(
+                verify_receipt(damaged.to_string().as_bytes()).is_err(),
+                "{key}"
+            );
+            damaged[key] = wrong;
+            assert!(
+                verify_receipt(damaged.to_string().as_bytes()).is_err(),
+                "{key}"
+            );
+        }
     }
 
     #[test]
