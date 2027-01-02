@@ -3,6 +3,11 @@ on:
   pull_request:
     paths:
       - 'SOURCE_REF'
+      - 'JAVA_AOT_REF'
+      - 'GRAAL_RUNTIME_REF'
+      - 'GRAAL_HOT_DEPLOY_REF'
+      - 'scripts/check-jvm-pins.sh'
+      - 'scripts/test-jvm-pins.sh'
       - 'dependencies/http-routing'
       - '.gitmodules'
       - 'src/**'
@@ -18,6 +23,11 @@ on:
     branches: [main]
     paths:
       - 'SOURCE_REF'
+      - 'JAVA_AOT_REF'
+      - 'GRAAL_RUNTIME_REF'
+      - 'GRAAL_HOT_DEPLOY_REF'
+      - 'scripts/check-jvm-pins.sh'
+      - 'scripts/test-jvm-pins.sh'
       - 'dependencies/http-routing'
       - '.gitmodules'
       - 'src/**'
@@ -53,6 +63,10 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
           test -z "$(git status --porcelain --untracked-files=all)"
           echo SPIN_EXACT_HEAD_PASS
+      - name: Verify separate direct Java and Truffle pins
+        run: |
+          bash scripts/check-jvm-pins.sh
+          bash scripts/test-jvm-pins.sh
       - name: Shell syntax
         shell: bash
         run: |

@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Guests announce the ephemeral loopback port as the first complete stdout line.
 wait_for_guest_port() {
-  local pid=$1 output=$2 attempt line
-  for ((attempt=0;attempt<300;attempt++)); do
+  local pid=$1 output=$2 attempt line seconds=${SPIN_GUEST_STARTUP_SECONDS:-30} limit
+  [[ $seconds =~ ^[1-9][0-9]{0,3}$ ]] || { echo "invalid guest startup deadline" >&2; return 64; }
+  limit=$((seconds * 10))
+  for ((attempt=0;attempt<limit;attempt++)); do
     if ! kill -0 "$pid" 2>/dev/null; then
       echo 'guest exited before announcing its port' >&2
       return 1
@@ -18,6 +20,6 @@ wait_for_guest_port() {
     fi
     sleep 0.1
   done
-  echo 'guest did not announce a complete port within 300 readiness polls' >&2
+  echo "guest did not announce a complete port within $limit readiness polls" >&2
   return 1
 }

@@ -18,3 +18,19 @@ Review of the active Atto tree at ca37efcbc820b48c88a6df2a7dd1de11bc65329a. The 
 No parameter in the reviewed public API needs both local reassignment and referent mutation. A new operation that stores an input must also have tests for an invalid loan and caller reuse after transfer.
 
 The [Java native job](https://github.com/atto-lang/atto-spin/actions/runs/53221703055/job/164813662379) built nine native programs and passed the HTTP suite at one and four carriers. Each configuration exercised eight shared and eight isolated guests.
+
+## Direct compiler and Truffle replay
+
+The native Java job runs the load, unprofiled pool, profiled pool and sustained
+pool programs on one and four carriers. Each must respond to real loopback
+requests and report zero active exchanges after shutdown. The two actor pools
+are checked independently from the profiling samples. The Rust client also
+runs the profiled concurrent and pooled programs. To repeat the four fixed
+workloads with the prepared Java adapter, run
+`python3 -B tests/native-pooled-replay.py --include-unprofiled` with
+`ORESLANG_COMPILER` pointing to that adapter.
+
+Run `bash scripts/check-jvm-pins.sh` to check the committed Java and Graal
+revision files. The two Truffle jobs may share a Graal revision. Each must
+remain distinct from Java AOT. The job that builds each checkout verifies
+its source revision separately.

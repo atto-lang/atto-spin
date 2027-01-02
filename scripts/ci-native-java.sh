@@ -59,9 +59,15 @@ for carriers in 1 4; do
     run python3 -B tests/render_dual_mode.py
     run bash tests/mixed-http.sh
     run bash tests/actor-profiles-http.sh
+    run python3 -B tests/native-pooled-replay.py --include-unprofiled
   } 2>&1 | tee "$output/http-$carriers.log"
-  for receipt in '"result": "PASS"' SPIN_RESPONSE_OWNERSHIP_PASS SPIN_DUAL_RENDER_GUEST_PASS SPIN_MIXED_GUEST_PASS SPIN_ACTOR_PROFILES_GUEST_PASS; do
+  for receipt in SPIN_RESPONSE_OWNERSHIP_PASS SPIN_DUAL_RENDER_GUEST_PASS SPIN_MIXED_GUEST_PASS SPIN_ACTOR_PROFILES_GUEST_PASS; do
     test "$(grep -cF "$receipt" "$output/http-$carriers.log")" -eq 1
+  done
+  # One integration result and exactly one receipt per additional executable.
+  test "$(grep -cF '"result": "PASS"' "$output/http-$carriers.log")" -eq 5
+  for fixture in load-server pooled-server profiled-pooled-server sustained-pool-server; do
+    test "$(grep -cF "\"fixture\": \"$fixture.atto\"" "$output/http-$carriers.log")" -eq 1
   done
   printf 'NATIVE_SPIN_HTTP_PASS backend=java carriers=%s\n' "$carriers"
 done

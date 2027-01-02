@@ -261,19 +261,25 @@ sed -n '/^prepare_net() {$/,/^}$/p' "$root/scripts/replay-native-portable.sh" > 
 [[ -s "$tmp/prepare-net.sh" ]] || { echo 'prepare_net not found' >&2; exit 1; }
 cat > "$tmp/run-prepare-net.sh" <<'PREPARE'
 set -euo pipefail
-run() { printf '%s\n' "$*" >> "$PREPARE_NET_RECORD"; return 7; }
+prepare_command() { printf '%s\n' "$*" >> "$PREPARE_NET_RECORD"; return "$MOCK_PREPARE_STATUS"; }
 adapter=mock-adapter compiler_root="$PWD" compiler_sha=none cache="$PWD" ATTO_NET_SOURCE_RID=mock
 source "$1"
 executable="$(prepare_net "$PWD/guest.atto")"
 printf 'accepted %s\n' "$executable"
 PREPARE
 export PREPARE_NET_RECORD="$tmp/prepare-net-record"
-if bash "$tmp/run-prepare-net.sh" "$tmp/prepare-net.sh" > /dev/null 2>&1; then
-  echo 'prepare_net accepted a failed graph check' >&2
-  exit 1
-fi
-[[ "$(cat "$PREPARE_NET_RECORD")" == 'mock-adapter --check --platform=server '* && "$(wc -l < "$PREPARE_NET_RECORD")" -eq 1 ]] || {
-  echo 'prepare_net continued after a failed graph check' >&2
-  exit 1
-}
+for MOCK_PREPARE_STATUS in 7 124; do
+  export MOCK_PREPARE_STATUS
+  : >"$PREPARE_NET_RECORD"
+  status=0
+  bash "$tmp/run-prepare-net.sh" "$tmp/prepare-net.sh" > /dev/null 2>&1 || status=$?
+  if [[ $status != "$MOCK_PREPARE_STATUS" ]]; then
+    echo "prepare_net returned $status for graph failure $MOCK_PREPARE_STATUS" >&2
+    exit 1
+  fi
+  [[ "$(cat "$PREPARE_NET_RECORD")" == 'mock-adapter --check --platform=server '* && "$(wc -l < "$PREPARE_NET_RECORD")" -eq 1 ]] || {
+    echo 'prepare_net continued after a failed graph check' >&2
+    exit 1
+  }
+done
 echo "Spin compiler/router provenance preflight: PASS"

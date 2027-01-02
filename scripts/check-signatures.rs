@@ -73,6 +73,22 @@ fn tokens(source: &str) -> Vec<Token> {
 fn violations(source: &str) -> Vec<String> {
     let tokens = tokens(source);
     let text = |at: usize| tokens.get(at).map_or("", |token| token.text.as_str());
+    // A method's receiver and a call returning a callable both end in `)(`.
+    // Look past the entire second list, including nested callback types.
+    let mut closes = vec![None; tokens.len()];
+    let mut opens = Vec::new();
+    for at in 0..tokens.len() {
+        match text(at) {
+            "(" => opens.push(at),
+            ")" => {
+                if let Some(open) = opens.pop() {
+                    closes[open] = Some(at);
+                }
+            }
+            _ => {}
+        }
+    }
+    let declaration_tail = |close: usize| matches!(text(close + 1), "->" | "=>" | ":" | "{");
     let mut errors = Vec::new();
     // Each open parenthesis with the ownership words directly inside it.
     let mut groups: Vec<(usize, Vec<usize>)> = Vec::new();
@@ -90,21 +106,28 @@ fn violations(source: &str) -> Vec<String> {
                 // `x.f(...) {`, `return f(...) :` and `c ? f(...) : d` are calls.
                 let before = |back: usize| open.checked_sub(back).map_or("", text);
                 let call = matches!(before(2), "." | "?" | "return");
-                let signature = !call && matches!(text(at + 1), "->" | "=>" | ":" | "{");
-                // `f(mut this)(int x)`: the receiver has its own list.
-                let receiver = text(at + 1) == "(";
+                let receiver = closes
+                    .get(at + 1)
+                    .copied()
+                    .flatten()
+                    .is_some_and(declaration_tail);
+                let signature = !call
+                    && (matches!(before(1), "mtd" | "fnc" | "constructor")
+                        || before(2) == "fnc"
+                        || declaration_tail(at)
+                        || receiver);
                 for word in words {
                     let parameter_only = PARAMETER_ONLY.contains(&text(word));
                     let place = match (signature, parameter_only) {
                         (true, false) => "parameter",
-                        (false, true) if !receiver => "argument",
+                        (false, true) => "argument",
                         _ => continue,
                     };
                     let line = tokens[word].line;
                     errors.push(format!("{line}: {} in {place} list", text(word)));
                 }
             }
-            "|" if at > 0 && matches!(text(at - 1), "=" | "(" | "," | "return" | "->") => {
+            "|" if at == 0 || matches!(text(at - 1), "=" | "(" | "," | "return" | "->" | "=>") => {
                 // A lambda head has its own scope even inside a call.
                 let Some(end) =
                     (at + 1..tokens.len()).find(|&i| matches!(text(i), "|" | ";" | "{" | "}"))
@@ -125,7 +148,7 @@ fn violations(source: &str) -> Vec<String> {
                 }
             }
             word if CALL_ONLY.contains(&word) || PARAMETER_ONLY.contains(&word) => {
-                if word == "mut" && at > 0 && text(at - 1) == "borrow!" {
+                if word == "mut" && at > 0 && matches!(text(at - 1), "borrow!" | "let" | "val") {
                     continue;
                 }
                 let name = text(at + 1).chars().next();
@@ -177,6 +200,7 @@ mod tests {
     fn call_operators_are_refused_in_signatures() {
         for op in ["borrow!", "take!", "share!", "copy!"] {
             for signature in [
+                format!("mtd ({op} self: T) f(): int {{}}"),
                 format!("fnc f(int i,\n {op} T t): T {{ return t; }}"),
                 format!("fnc f(fnc({op} T) => int cb): int {{ return 0; }}"),
                 format!("val f = |{op} T p| -> p.x;"),
@@ -205,8 +229,42 @@ mod tests {
     }
 
     #[test]
+    fn both_lists_of_a_method_are_parameters_but_chained_calls_are_arguments() {
+        for op in ["borrow!", "take!", "share!", "copy!"] {
+            let method = format!(
+                "pub apply({op} self)(fnc(int) => int callback,\n {op} Item item): int {{ return 0; }}"
+            );
+            assert_eq!(
+                violations(&method),
+                [
+                    format!("1: {op} in parameter list"),
+                    format!("2: {op} in parameter list")
+                ]
+            );
+            assert!(violations(&format!("make({op} owner)(42);")).is_empty());
+            assert!(violations(&format!("return factory({op} x)(borrow! y);")).is_empty());
+            assert_eq!(
+                violations(&format!("fnc forward({op} Item item);")).len(),
+                1
+            );
+            assert_eq!(violations(&format!("|{op} Item it| -> it.x")).len(), 1);
+        }
+        for kw in ["mut", "rebind"] {
+            assert_eq!(
+                violations(&format!("app.make({kw} item)(42);")),
+                [format!("1: {kw} in argument list")]
+            );
+        }
+        assert!(violations("apply(mut this)(fnc(mut Item) => int cb): int;").is_empty());
+        assert!(violations("fnc forward(rebind mut Item item);").is_empty());
+    }
+
+    #[test]
     fn other_code_is_left_alone() {
         for source in [
+            "pub mtd (mut self: Ledger) acquire(): int {}",
+            "map(|x| -> { let mut int n = x; return n; });",
+            "make(take! owner)(42);",
             "write(borrow! mut owner);",
             "apply(|mut Item x| -> x.n);",
             "ok ? read(borrow! x) : other;",
