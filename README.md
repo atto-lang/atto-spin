@@ -6,11 +6,6 @@ The authoritative language specification is **[atto-spec](https://github.com/att
 
 Treat historical `.ores` fixtures, `oreslang-*` commands, package IDs, ABIs and examples below as compatibility instructions until verified changes supersede them. No Python project tooling/tests; prefer Rust support tooling. Compiler/runtime support and parity require exact source SHA/tree, target/toolchain, executed positive and negative guest tests; host-only or zero-step CI is **not executed** evidence.
 
-This AttoLang HTTP framework dispatches each matched request to a shared
-actor or isolated actor. Handlers use fresh actors by default; opt-in pools reuse
-workers across requests. It uses `oreslang-http-routing` for route
-matching and native `http` capabilities from `oreslang-source.java` for I/O.
-
 Handlers use fresh actors by default. Opt-in pools reuse workers across
 requests. The application links the declared `@atto-lang.http.routing`
 package for route matching and uses Atto's hosted `http` capabilities for I/O.
@@ -21,12 +16,16 @@ pinned to compiler, router, and telemetry snapshots; it is not a published stabl
 
 ## Run the mixed actor example
 
-Check [native application CI](.github/workflows/native-spin.yml) for the native executables of all four backends. The Java commands below use the pinned JVM compiler candidate. Use a matching GraalVM JDK 25, Maven and a C compiler from a clean Spin checkout. The C compiler builds the library that holds actor state; without it an actor cannot start. The server binds an available loopback port and prints its number.
+Check [native application CI](.github/workflows/native-spin.yml) for the native executables of all four backends. The commands below run [atto-source.graal](https://github.com/atto-lang/atto-source.graal) through Truffle. The existing `JAVA_SPEC_TIP_REF` and `SPIN_JAVA_CHECKOUT` names refer to this runtime in the guest replay and pooled benchmark.
+
+The [direct Java build](scripts/ci-native-java.sh) independently pins [atto-source.java](https://github.com/atto-lang/atto-source.java) in the native workflow. It lowers each HTTP program to JVM classes and builds an application executable. A successful Truffle replay supplies no evidence for this compilation path.
+
+Use a matching GraalVM JDK 25, Maven and a C compiler from a clean Spin checkout. The C compiler builds the library that holds actor state; without it an actor cannot start. The server binds an available loopback port and prints its number.
 
 ```sh
 git submodule update --init --recursive
-git clone https://github.com/atto-lang/atto-source.java.git ../atto-source.java
-export SPIN_JAVA_CHECKOUT="$(cd ../atto-source.java && pwd -P)"
+git clone https://github.com/atto-lang/atto-source.graal.git ../atto-source.graal
+export SPIN_JAVA_CHECKOUT="$(cd ../atto-source.graal && pwd -P)"
 export SPIN_JAVA_SHA="$(cat JAVA_SPEC_TIP_REF)"
 git -C "$SPIN_JAVA_CHECKOUT" checkout --detach "$SPIN_JAVA_SHA"
 (cd "$SPIN_JAVA_CHECKOUT" && mvn -q -DskipTests clean package dependency:build-classpath -Dmdep.outputFile=target/classpath.txt && sh scripts/build-native-thread.sh)
@@ -58,7 +57,7 @@ Stop the interactive example with Ctrl+C.
 The last three example files target the current actor, timer, state, and unary
 reply contracts in [atto-spec](https://github.com/atto-lang/atto-spec). LLVM, Cranelift and .NET exercised all six profiles on Spin `6906d26`.
 The [native workflow](.github/workflows/native-spin.yml) reruns them for each change.
-The [Java workflow](.github/workflows/spec-tip-java.yml) exercises the same sources on the JVM.
+The [Graal guest workflow](.github/workflows/spec-tip-java.yml) exercises the same sources on the JVM.
 All request-specific data stays local to each
 receive. The serial and concurrent routes use one worker each, with monotonically
 increasing per-actor response sequence numbers and a guarded in-flight receive
@@ -275,7 +274,7 @@ ORESLANG_COMPILER="$PWD/scripts/compiler.sh" python3 scripts/benchmark.py
 
 Tests require clean compiler/router checkouts at exact pins and execute native
 AttoLang, not a compiler test double.
-The Java tests execute the Atto guest on the JVM and require clean compiler and dependency checkouts at the pinned revisions.
+The Graal tests execute the Atto guest on the JVM and require clean compiler and dependency checkouts at the pinned revisions.
 The launcher also rejects compiler revisions differing from `SOURCE_REF`, dirty
 compiler or dependency trees, modified/staged/untracked Spin application sources,
 any worktree or index substitution of the committed `SOURCE_REF` blob, and
@@ -288,7 +287,7 @@ successful native CI run. Record exact run/job/step evidence separately. [docs/V
 records local checks and CI activation requirements; [docs/BENCHMARK.md](docs/BENCHMARK.md) records the baseline.
 [docs/PROGRESS.md](docs/PROGRESS.md) tracks the fifteen implementation steps.
 
-The current verified Java JVM candidate uses JDK HTTP/1.1. TLS termination, HTTP/2, WebSockets, multipart,
+The pinned Graal runtime uses JDK HTTP/1.1. TLS termination, HTTP/2, WebSockets, multipart,
 compression, JSON codecs, and signed cookies are outside this draft. Request
 limits and JVM-wide parser/connection defaults are described in the runtime's
 HTTP_SERVER.md; they must be configured before JDK HTTP server initialization

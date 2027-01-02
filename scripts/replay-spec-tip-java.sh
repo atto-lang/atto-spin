@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the JVM guest from a clean pinned source checkout.
+# Run the Graal/Truffle guest from a clean pinned source checkout.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 compiler_tests=false
@@ -36,7 +36,7 @@ grep -Eq '^(openjdk|java) version "25([.+" ]|$)' <<< "$version" || exit 65
 maven_options=(-q -DskipTests)
 if "$compiler_tests"; then
   maven_options=(
-    -Dtest=FormalDirectedBorrowTest,AttoImportedModuleClassGuestTest,StdioLogAndSpreadTest,SpinScalarPolicyGuestTest,AllocStringLinkedGuestTest,AuditCallReceiverLoanTest,TrapResultSemanticsTest,NativeHttpTest,InferredReceiverWritesTest,RenamedReceiverTest
+    -Dtest=SignatureOperatorTest,OwnershipParametersTest,FormalDirectedBorrowTest,AttoImportedModuleClassGuestTest,StdioLogAndSpreadTest,SpinScalarPolicyGuestTest,AllocStringLinkedGuestTest,AuditCallReceiverLoanTest,TrapResultSemanticsTest,NativeHttpTest,InferredReceiverWritesTest,RenamedReceiverTest
     -DfailIfNoTests=true
   )
 fi
@@ -51,6 +51,14 @@ from xml.etree import ElementTree
 
 reports = Path(sys.argv[1])
 suites = {
+    "SignatureOperatorTest": (
+        12, {"theMessageNamesTheFormToWrite", "everyDeclarationFollowsTheRule",
+             "theReplacementsAndTheCallSiteOperatorsAreAccepted"}
+    ),
+    "OwnershipParametersTest": (
+        43, {"accepts", "rejects", "keepsFunctions", "aKeptFunctionVariableNeedsTake",
+            "signaturesNameNoOperator", "anotherFileFollowsTheSameRules"}
+    ),
     "FormalDirectedBorrowTest": (
         7, {"anImplicitReadEndsBeforeTheFollowingTransfer", "mutIsNotACallSiteOperator",
             "exclusiveLoanSpansLaterArgumentEvaluation", "cannotUpgradeAnIncomingReadLoan"}
@@ -85,7 +93,11 @@ for name, (minimum_count, required_cases) in suites.items():
     suite = ElementTree.parse(reports / f"TEST-dev.oreslang.{name}.xml").getroot()
     if any(suite.attrib[key] != "0" for key in ("errors", "failures", "skipped")):
         sys.exit(f"{name} reported errors, failures, or skipped tests")
-    executed = {case.attrib["name"] for case in suite.findall("testcase")}
+    # Surefire appends the invocation index and arguments to parameterized tests.
+    cases = suite.findall("testcase")
+    executed = {case.attrib["name"].split("(", 1)[0].split("[", 1)[0] for case in cases}
+    if len(cases) != int(suite.attrib["tests"]):
+        sys.exit(f"{name} reported an inconsistent test count")
     if int(suite.attrib["tests"]) < minimum_count or not required_cases <= executed:
         sys.exit(f"{name} did not execute the required tests")
     print(f"Compiler regression suite passed: {name} ({suite.attrib['tests']} tests)")
@@ -93,7 +105,7 @@ print("SPIN_SCALAR_REGISTERED_JVM_GUEST_PASS")
 PY
 fi
 [[ -f "$src/target/classes/dev/oreslang/launcher/OresMain.class" && -s "$src/target/classpath.txt" ]] || exit 69
-printf 'SPEC_TARGET_HEAD=%s\nSPIN_TREE=%s\nCOMPILER_TREE=%s\n' "$spec" "$(git rev-parse 'HEAD^{tree}')" "$(git -C "$src" rev-parse 'HEAD^{tree}')"
+printf 'GUEST_RUNTIME=atto-source.graal\nSPEC_TARGET_HEAD=%s\nSPIN_TREE=%s\nCOMPILER_TREE=%s\n' "$spec" "$(git rev-parse 'HEAD^{tree}')" "$(git -C "$src" rev-parse 'HEAD^{tree}')"
 "$java_bin" -version
 mvn -version
 sha256sum "$src/target/classes/dev/oreslang/launcher/OresMain.class" "$src/target/classpath.txt"
