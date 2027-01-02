@@ -313,6 +313,7 @@ fn run() -> Result<()> {
     if !Path::new(&path).is_absolute() {
         return Err(usage());
     }
+    let started = Instant::now();
     let mut guest = Guest(
         Command::new(path)
             .args(args)
@@ -321,6 +322,7 @@ fn run() -> Result<()> {
             .stderr(Stdio::inherit())
             .spawn()?,
     );
+    let spawned = started.elapsed();
     let stdout = guest.0.stdout.take().unwrap();
     // The concurrent guest emits many JSON events before exit. Drain its
     // pipe during the HTTP checks, bound total output and require EOF.
@@ -344,22 +346,32 @@ fn run() -> Result<()> {
         }
         Err(invalid("too many guest output lines"))
     });
-    let receive = |seconds| {
-        rx.recv_timeout(Duration::from_secs(seconds))
-            .map_err(|e| invalid(format!("guest readiness: {e}")))
+    let receive = |stage: &str, seconds| {
+        let wait = Instant::now();
+        rx.recv_timeout(Duration::from_secs(seconds)).map_err(|e| {
+            invalid(format!(
+                "guest readiness: {e} (profile={mode} stage={stage} deadline_s={seconds} spawn_ms={} wait_ms={} elapsed_ms={})",
+                spawned.as_millis(), wait.elapsed().as_millis(), started.elapsed().as_millis()
+            ))
+        })
     };
-    if render && receive(30)? != "SPIN_RENDER_READY" {
+    if render && receive("render", 30)? != "SPIN_RENDER_READY" {
         return Err(invalid("missing SPIN_RENDER_READY"));
     }
-    if server && receive(15)? != "true" {
+    if server && receive("builder", 15)? != "true" {
         return Err(invalid("builder must reject a second build"));
     }
-    let port = receive(if render { 5 } else { 20 })?
+    let port = receive("port", if render { 5 } else { 20 })?
         .parse::<u16>()
         .ok()
         .filter(|p| *p != 0)
         .ok_or_else(|| invalid("missing or invalid listener port"))?;
     guest.running()?;
+    eprintln!(
+        "SPIN_GUEST_READY profile={mode} spawn_ms={} elapsed_ms={}",
+        spawned.as_millis(),
+        started.elapsed().as_millis()
+    );
     let mut receipt = None;
     let mut bursts = None;
     let mut workers = None;
