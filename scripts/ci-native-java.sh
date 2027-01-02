@@ -43,12 +43,13 @@ run() { timeout --kill-after=10s 300s "$@"; }
 for carriers in 1 4; do
   export ATTO_ROOT_CARRIERS="$carriers"
   {
+    run bash scripts/check-response-ownership.sh "$ORESLANG_COMPILER"
     run python3 -B tests/integration.py
     run python3 -B tests/render_dual_mode.py
     run bash tests/mixed-http.sh
     run bash tests/actor-profiles-http.sh
   } 2>&1 | tee "$output/http-$carriers.log"
-  for receipt in '"result": "PASS"' SPIN_DUAL_RENDER_GUEST_PASS SPIN_MIXED_GUEST_PASS SPIN_ACTOR_PROFILES_GUEST_PASS; do
+  for receipt in '"result": "PASS"' SPIN_RESPONSE_OWNERSHIP_PASS SPIN_DUAL_RENDER_GUEST_PASS SPIN_MIXED_GUEST_PASS SPIN_ACTOR_PROFILES_GUEST_PASS; do
     test "$(grep -cF "$receipt" "$output/http-$carriers.log")" -eq 1
   done
   printf 'NATIVE_SPIN_HTTP_PASS backend=java carriers=%s\n' "$carriers"
