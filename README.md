@@ -306,10 +306,12 @@ runs the real HTTP, rendering, mixed-actor, six-profile, and profiled/sustained
 pool suites on one and four configured shared carriers. The workflow preserves
 source revisions, native object or NativeAOT build receipts, and executed guest
 logs for review. It runs on pull requests, main updates and manual dispatch.
-Java has its own job there: the pinned compiler turns the HTTP programs into native
-executables with GraalVM Native Image, without a JVM or a JIT at run time, and the same
-HTTP, rendering, mixed-actor and actor-profile clients run on one and four carriers.
-The other Java programs run on the JVM in the separate acceptance workflow.
+Two jobs use the same pinned direct Java compiler. One runs the generated JVM
+classes directly. The other builds standalone executables with GraalVM Native
+Image. The [hosted Graal workflow](.github/workflows/spec-tip-graal.yml)
+loads the programs through Truffle on the JVM. Each mode runs the [HTTP
+profiles](tests/native-profiles/README.md) on one and four control workers
+and publishes its own results.
 
 For a local compiler built from the same exact checkout, use
 `scripts/replay-native-portable.sh BACKEND SPIN_SHA COMPILER_DIR COMPILER_SHA

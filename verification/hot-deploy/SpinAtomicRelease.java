@@ -155,9 +155,13 @@ public final class SpinAtomicRelease {
             }
         }
     }
+    // The held request spans staging, negative probes, publication and rollback.
+    // Normal HTTP requests keep their independent deadline.
+    private static final int HOLD_SECONDS = Integer.getInteger("spin.test.holdSeconds", 15);
+
     private static HttpRequest request(int port, String route) {
         return HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + route))
-                .timeout(Duration.ofSeconds(15)).GET().build();
+                .timeout(Duration.ofSeconds(route.equals("/hold") ? HOLD_SECONDS : 15)).GET().build();
     }
     private static void verify(HttpResponse<String> response, long release, int version) {
         check(response.statusCode() == 200, "bad status");
@@ -186,7 +190,7 @@ public final class SpinAtomicRelease {
                     try {
                         if (exchange.getRequestURI().getRawPath().equals("/hold")) {
                             entered.countDown();
-                            check(proceed.await(15, TimeUnit.SECONDS), "hold timeout");
+                            check(proceed.await(HOLD_SECONDS, TimeUnit.SECONDS), "hold timeout");
                         }
                         byte[] body = lease.invoke().getBytes(StandardCharsets.UTF_8);
                         exchange.getResponseHeaders().set("X-Spin-Release", Long.toString(lease.release.id));

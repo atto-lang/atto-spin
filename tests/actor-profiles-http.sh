@@ -2,6 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${ORESLANG_COMPILER:?server adapter required}"
+startup=${SPIN_GUEST_STARTUP_SECONDS:-30}
+[[ $startup =~ ^[1-9][0-9]{0,3}$ ]] || exit 64
 tmp=$(mktemp -d)
 guest=
 cleanup() {
@@ -27,7 +29,7 @@ start() {
   "$ORESLANG_COMPILER" --platform=server --allow-net=127.0.0.1:0 "examples/$example.atto" >"$tmp/out" 2>"$tmp/err" &
   guest=$!
   port=
-  for ((i=0;i<300;i++)); do
+  for ((i=0;i<startup*10;i++)); do
     kill -0 "$guest"
     if read -r port <"$tmp/out"; then break; fi
     sleep 0.1

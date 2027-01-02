@@ -33,4 +33,9 @@ done
 [[ -n "$native_library" ]] || {
   echo 'Build the native actor library in the compiler checkout with: sh scripts/build-native-thread.sh' >&2; exit 69;
 }
-exec "$java_bin" --enable-native-access=ALL-UNNAMED "-Dores.thread.native.path=$native_library" -cp "$src/target/classes:$classpath" dev.oreslang.launcher.OresMain "$@"
+entry=dev.oreslang.launcher.OresMain
+if [[ -n ${SPIN_GRAAL_PROFILE_DIR:-} ]]; then
+  entry=SpinGraalGuest
+  classpath+=":$SPIN_GRAAL_PROFILE_DIR"
+fi
+exec "$java_bin" --enable-native-access=ALL-UNNAMED "-Dores.thread.native.path=$native_library" -cp "$src/target/classes:$classpath" "$entry" "$@"

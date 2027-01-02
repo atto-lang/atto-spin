@@ -2,6 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${ORESLANG_COMPILER:?server adapter required}"
+startup=${SPIN_GUEST_STARTUP_SECONDS:-30}
+[[ $startup =~ ^[1-9][0-9]{0,3}$ ]] || exit 64
 tmp=$(mktemp -d)
 : >"$tmp/out"
 "$ORESLANG_COMPILER" --platform=server --allow-net=127.0.0.1:0 examples/mixed.atto >"$tmp/out" 2>"$tmp/err" &
@@ -15,7 +17,7 @@ cleanup() {
 }
 trap cleanup EXIT
 port=
-for ((i=0;i<300;i++)); do
+for ((i=0;i<startup*10;i++)); do
   kill -0 "$guest"
   if read -r port <"$tmp/out"; then break; fi
   sleep 0.1
@@ -26,7 +28,7 @@ request() {
   local -a args=()
   if ((i % 2)); then
     mode=isolated
-    path=echo
+    path='echo'
     printf 'request %s — café 😀\n' "$i" >"$tmp/$i.expected"
     args=(--data-binary "@$tmp/$i.expected")
   else

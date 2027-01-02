@@ -28,3 +28,15 @@ the cached programs and replace themselves with the guest process. Existing
 ownership, source and HTTP checks still run. All four native compilers run
 each profile with one and four root carriers. Truffle runs from `atto-source.graal` are separate
 from direct Java AOT receipts.
+
+The hosted JVM suite records the selected Truffle runtime in each guest
+process, including the three actor programs. Expect eight launches per worker
+setting. An optimizing runtime indicates that optimization is available.
+It does not establish that any particular guest code was compiled.
+
+On a busy machine, set `SPIN_GUEST_STARTUP_SECONDS` to a whole number of
+seconds from 1 to 9999 for the first readiness line. The defaults are 15 for
+server and burst, 30 for render and 20 for concurrent. The concurrent guest
+announces its port first. The others print a marker before the port and keep
+their original deadline for the second line. This setting leaves HTTP,
+overload and shutdown deadlines unchanged.
