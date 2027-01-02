@@ -14,6 +14,7 @@ case "$backend" in
     *) exit 64 ;;
 esac
 cd "$root"
+bash tests/guest-port-test.sh
 cargo test --locked --manifest-path "$manifest"
 cargo build --locked --manifest-path "$manifest"
 for carriers in 1 4; do
