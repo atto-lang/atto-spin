@@ -76,3 +76,14 @@ jobs:
           set -euo pipefail
           bash scripts/replay-spec-tip-java.sh --compiler-tests "$RUNNER_TEMP/atto-source.graal"
           echo SPIN_SPEC_TIP_JAVA_CANDIDATE_REPLAY_PASS
+      - name: Exercise hosted Graal at one and four control workers
+        run: |
+          set -euo pipefail
+          bash scripts/check-jvm-profiles.sh graal "$RUNNER_TEMP/atto-source.graal" 2>&1 | tee "$RUNNER_TEMP/graal-profiles.log"
+      - name: Upload hosted Graal receipts
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: spin-hosted-graal-receipts
+          path: ${{ runner.temp }}/graal-profiles.log
+          if-no-files-found: ignore

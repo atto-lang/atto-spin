@@ -10,7 +10,9 @@ The separate [hosted workflow](../.github/workflows/spec-tip-java.yml) runs Truf
 bash scripts/replay-spec-tip-java.sh --compiler-tests /absolute/path/to/atto-source.graal
 ```
 
-Record hosted results separately. Only the direct Java job supplies the Java Native Image result.
+The `java-classfile` job uses the same direct Java compiler revision as the Native Image job. It invokes `HttpRootAotCli` once per guest, verifies the emitted entry point and runs those classes directly with `java`. It records the hashes separately from the native executables.
+
+The two JVM jobs run the Rust HTTP profiles and the mixed and actor profile suites at one and four control workers. Hosted Truffle reads `ORES_CONTROL_WORKERS`. The direct classfile launcher sets `ores.runtime.control.parallelism`. Their receipts identify the execution mode as `graal` or `java-classfile`. Only the Native Image job supplies the native Java result.
 
 The [response ownership probe](../tests/response-ownership.rs) checks the mixed handler that calls `spin.text(take! request, 200, body)`. Each compiler must accept this transfer and reject three invalid variants that borrow the request, use the obsolete call-site `mut` qualifier or reuse the request after transfer. The [signature check](../scripts/check-signatures.rs) separately rejects call operators in declarations. The HTTP profiles require executing the compiled guests.
 
