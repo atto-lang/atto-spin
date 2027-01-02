@@ -13,6 +13,23 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 [[ "$adapter" == /* && -x "$adapter" && "$spin_sha" =~ ^[0-9a-f]{40}$ && "$compiler_sha" =~ ^[0-9a-f]{40}$ ]]
 deadline="$(command -v timeout || command -v gtimeout)"
 run() { "$deadline" --kill-after=10s 300s "$@"; }
+# Only preparation includes a cold compiler build or NativeAOT publication.
+# Keep the existing guest execution and socket readiness limits.
+build_seconds=${SPIN_NATIVE_BUILD_SECONDS:-300}
+[[ "$build_seconds" =~ ^[1-9][0-9]{0,3}$ ]] || {
+    echo 'SPIN_NATIVE_BUILD_SECONDS must be 1 through 9999' >&2
+    exit 64
+}
+prepare_command() {
+    local status
+    "$deadline" --kill-after=10s "${build_seconds}s" "$@" || {
+        status=$?
+        if [[ "$status" == 124 ]]; then
+            echo "Native preparation exceeded ${build_seconds}s for ${source:-unknown source}" >&2
+        fi
+        return "$status"
+    }
+}
 
 verify_checkout() {
     local directory=$1 revision=$2
@@ -27,12 +44,12 @@ verify_dependency() {
     test "$(git -C "$root" config --file .gitmodules --get "submodule.dependencies/$dependency.url")" = "$expected_url"
     revision="$(git -C "$root" rev-parse "HEAD:dependencies/$dependency")"
     verify_checkout "$root/dependencies/$dependency" "$revision"
-    printf '%s_commit=%s\n%s_tree=%s\n' "$dependency" "$revision" "$dependency" "$(git -C "$root/dependencies/$dependency" rev-parse HEAD^{tree})"
+    printf '%s_commit=%s\n%s_tree=%s\n' "$dependency" "$revision" "$dependency" "$(git -C "$root/dependencies/$dependency" rev-parse 'HEAD^{tree}')"
 }
 {
     printf 'spin_commit=%s\nspin_tree=%s\ncompiler_commit=%s\ncompiler_tree=%s\nadapter_blob=%s\n' \
-        "$spin_sha" "$(git -C "$root" rev-parse HEAD^{tree})" "$compiler_sha" \
-        "$(git -C "$compiler_root" rev-parse HEAD^{tree})" "$(git hash-object -- "$adapter")"
+        "$spin_sha" "$(git -C "$root" rev-parse 'HEAD^{tree}')" "$compiler_sha" \
+        "$(git -C "$compiler_root" rev-parse 'HEAD^{tree}')" "$(git hash-object -- "$adapter")"
     verify_dependency http-routing https://github.com/atto-lang/atto-http-routing.git
     verify_dependency otel https://github.com/atto-lang/atto-otel.git
 } | tee "$output/source-identity.txt"
@@ -65,8 +82,9 @@ trap collect_receipts EXIT
 # authenticate each source again and verify the resulting cached executable.
 prepare_net() {
     set -e # The caller's $(...) clears errexit; a failed check or build must stop here.
-    local source=$1 graph package tree target binary
-    graph="$(run "$adapter" --check --platform=server "$source" | python3 -c 'import json,sys; print(json.load(sys.stdin)["graph_sha256"])')"
+    local source=$1 graph package tree target binary receipt
+    receipt="$(prepare_command "$adapter" --check --platform=server "$source")" || return "$?"
+    graph="$(printf '%s\n' "$receipt" | python3 -c 'import json,sys; print(json.load(sys.stdin)["graph_sha256"])')"
     [[ "$graph" =~ ^[0-9a-f]{64}$ ]]
     package="$(python3 - "$source" <<'PY'
 from pathlib import Path
@@ -75,7 +93,7 @@ source = Path(sys.argv[1]).resolve()
 print(next(parent for parent in source.parents if (parent / '.atto.pkg.toml').is_file()))
 PY
 )"
-    tree="$(git -C "$compiler_root" rev-parse HEAD^{tree})"
+    tree="$(git -C "$compiler_root" rev-parse 'HEAD^{tree}')"
     target="$cache/$tree-$graph-$ATTO_NET_SOURCE_RID"
     binary="$target/AttoGuest"
     if ! python3 - "$target" "$compiler_sha" "$tree" "$graph" "$ATTO_NET_SOURCE_RID" <<'PY'
@@ -94,7 +112,7 @@ sys.exit(not (receipt.get('compiler_worktree_clean') and
               receipt.get('native_binary_sha256') == digest))
 PY
     then
-        run python3 -B "$compiler_root/verification/build-native-source.py" "$ATTO_NET_SOURCE_RID" "$source" --root "$package" --out "$target" >&2
+        prepare_command python3 -B "$compiler_root/verification/build-native-source.py" "$ATTO_NET_SOURCE_RID" "$source" --root "$package" --out "$target" >&2
     fi
     test -x "$binary"
     printf '%s\n' "$binary"
@@ -104,7 +122,7 @@ prepare() {
     if [[ "$backend" == net ]]; then
         executable="$(prepare_net "$source")"
     else
-        executable="$(run "$adapter" --platform=server --build-only "$source")"
+        executable="$(prepare_command "$adapter" --platform=server --build-only "$source")"
     fi
     test -x "$executable"
     # Print the exact object/native executable provenance for the CI replay.
