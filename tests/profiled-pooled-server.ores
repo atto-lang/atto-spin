@@ -77,7 +77,7 @@ pub async routine main(): void {
   loop {
     val request = await server.accept();
     val int resumed = process.monotonic_ns();
-    if server.active > peak; then peak = server.active; fi
+    if server.active > peak; then set peak <- server.active; fi
     if request.target == "/__stop"; then
       await request.respond(200, "text/plain", "stop");
       break;
