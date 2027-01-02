@@ -1,6 +1,6 @@
 //! Black-box checks for precompiled Spin server, render and profiled concurrent guests.
 //! cargo build --locked --manifest-path tests/native-profiles/Cargo.toml
-//! native-profiles {server|render|concurrent} /absolute/path/to/guest [guest arguments...]
+//! native-profiles {server|burst|render|concurrent} /absolute/path/to/guest [guest arguments...]
 #[path = "native-profiles/server.rs"]
 mod server;
 use serde_json::{json, Value};
@@ -290,14 +290,15 @@ impl Drop for Guest {
 fn run() -> Result<()> {
     let mut args = env::args_os().skip(1);
     let usage = || {
-        invalid("usage: native-profiles {server|render|concurrent} /absolute/guest [guest arguments...]")
+        invalid("usage: native-profiles {server|burst|render|concurrent} /absolute/guest [guest arguments...]")
     };
-    let (render, server) = match args.next().as_deref().and_then(|s| s.to_str()) {
-        Some("render") => (true, false),
-        Some("concurrent") => (false, false),
-        Some("server") => (false, true),
+    let mode = args.next().ok_or_else(usage)?;
+    let mode = match mode.to_str() {
+        Some(name @ ("server" | "burst" | "render" | "concurrent")) => name,
         _ => return Err(usage()),
     };
+    let render = mode == "render";
+    let server = matches!(mode, "server" | "burst");
     let path = args.next().ok_or_else(usage)?;
     if !Path::new(&path).is_absolute() {
         return Err(usage());
@@ -350,7 +351,10 @@ fn run() -> Result<()> {
         .ok_or_else(|| invalid("missing or invalid listener port"))?;
     guest.running()?;
     let mut receipt = None;
-    if server {
+    let mut bursts = None;
+    if mode == "burst" {
+        bursts = Some(server::bursts(port)?);
+    } else if server {
         receipt = Some(server::exercise(port)?);
     } else {
         exercise(port, render)?;
@@ -379,7 +383,12 @@ fn run() -> Result<()> {
     reader
         .join()
         .map_err(|_| invalid("stdout thread panicked"))??;
-    if let Some(receipt) = receipt {
+    if let Some(count) = bursts {
+        println!(
+            "{}",
+            server::burst_receipt(count, &rx.into_iter().collect::<Vec<_>>())?
+        );
+    } else if let Some(receipt) = receipt {
         println!("{}", receipt.finish(&rx.into_iter().collect::<Vec<_>>())?);
     } else if render {
         println!("SPIN_DUAL_RENDER_GUEST_PASS shared=16 isolated=16 exact_pages=32");

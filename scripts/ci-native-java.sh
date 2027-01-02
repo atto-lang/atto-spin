@@ -31,7 +31,7 @@ printf 'compiler=atto-source.java execution=direct-aot commit=%s tree=%s\n' "$CO
 export SPIN_JAVA_CHECKOUT="$compiler" SPIN_JAVA_NATIVE_CACHE="$RUNNER_TEMP/spin-native-cache"
 export ORESLANG_COMPILER="$root/scripts/adapters/java-native.sh"
 cd "$root"
-programs=(tests/server examples/mixed examples/render examples/unary_http examples/serial_concurrent examples/pooled_http
+programs=(tests/server tests/profiled-concurrent-server examples/mixed examples/render examples/unary_http examples/serial_concurrent examples/pooled_http
   tests/sustained-pool-server tests/load-server tests/pooled-server)
 for program in "${programs[@]}"; do
   guest="$(timeout 900 "$ORESLANG_COMPILER" --platform=server --build-only "$root/$program.atto")"

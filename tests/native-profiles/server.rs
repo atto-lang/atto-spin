@@ -92,6 +92,81 @@ fn abandoned(r: &Response, head: bool) -> bool {
         && r.header("x-spin-second-hook").is_none()
 }
 
+// Eight clients keep issuing new requests as soon as they receive a reply.
+// A fresh socket per request exercises admission while prior actors retire.
+fn mixed_requests(port: u16) -> Result<Vec<Response>> {
+    thread::scope(|scope| -> Result<Vec<Response>> {
+        let jobs: Vec<_> = (0..8)
+            .map(|_| {
+                scope.spawn(|| {
+                    (0..10)
+                        .map(|i| {
+                            req(
+                                port,
+                                "GET",
+                                if i % 2 == 0 { "/shared" } else { "/private" },
+                                "",
+                                b"",
+                            )
+                        })
+                        .collect::<Result<Vec<_>>>()
+                })
+            })
+            .collect();
+        let mut all = Vec::new();
+        for job in jobs {
+            all.extend(job.join().map_err(|_| invalid("client panicked"))??);
+        }
+        Ok(all)
+    })
+}
+
+pub(super) fn bursts(port: u16) -> Result<usize> {
+    let mut count = 0;
+    let mut ids = HashSet::new();
+    for round in 0..20 {
+        for (i, r) in mixed_requests(port)?.into_iter().enumerate() {
+            let (body, mode) = if i % 2 == 0 {
+                ("shared", "shared")
+            } else {
+                ("private", "isolated")
+            };
+            if r.status != 200
+                || r.body != body.as_bytes()
+                || r.header("x-actor-mode") != Some(mode)
+            {
+                return Err(invalid(format!(
+                    "round {round} client {} turn {} /{body} status {} or incorrect body/actor mode",
+                    i / 10, i % 10, r.status
+                )));
+            }
+            if i % 2 == 0
+                && !r
+                    .header("x-request-id")
+                    .is_some_and(|id| id.len() == 36 && ids.insert(id.to_owned()))
+            {
+                return Err(invalid("missing or duplicate shared request ID"));
+            }
+            count += 1;
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+    let stop = req(port, "GET", "/__stop", "", b"")?;
+    if stop.status != 200 || stop.body != b"stopping" {
+        return Err(invalid("burst stop failed"));
+    }
+    Ok(count)
+}
+
+pub(super) fn burst_receipt(count: usize, stdout: &[String]) -> Result<Value> {
+    if count != 1600 || stdout != ["0"] {
+        return Err(invalid("incomplete burst or unretired exchanges"));
+    }
+    Ok(
+        json!({"fixture":"server.atto","profile":"burst","replies":count,"active":0,"result":"PASS"}),
+    )
+}
+
 pub(super) fn exercise(port: u16) -> Result<Receipt> {
     let mut results = Receipt::default();
     let get = |path: &str| req(port, "GET", path, "", b"");
@@ -310,22 +385,7 @@ pub(super) fn exercise(port: u16) -> Result<Receipt> {
             )?;
         }
     }
-    let responses = thread::scope(|scope| -> Result<Vec<Response>> {
-        let jobs: Vec<_> = (0..8)
-            .map(|_| {
-                scope.spawn(|| {
-                    (0..10)
-                        .map(|i| get(if i % 2 == 0 { "/shared" } else { "/private" }))
-                        .collect::<Result<Vec<_>>>()
-                })
-            })
-            .collect();
-        let mut all = Vec::new();
-        for job in jobs {
-            all.extend(job.join().map_err(|_| invalid("client panicked"))??);
-        }
-        Ok(all)
-    })?;
+    let responses = mixed_requests(port)?;
     let failures: Vec<_> = responses
         .iter()
         .enumerate()
@@ -405,6 +465,14 @@ pub(super) fn exercise(port: u16) -> Result<Receipt> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn bursts_require_all_replies_and_zero_active() {
+        assert!(burst_receipt(1599, &["0".into()]).is_err());
+        assert!(burst_receipt(1600, &["1".into()]).is_err());
+        assert!(burst_receipt(1600, &[]).is_err());
+        assert!(burst_receipt(1600, &["0".into(), "0".into()]).is_err());
+        assert_eq!(burst_receipt(1600, &["0".into()]).unwrap()["replies"], 1600);
+    }
     #[test]
     fn receipt_requires_all_groups_and_retirement() {
         for (functional, raw, line) in [
