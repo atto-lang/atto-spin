@@ -55,7 +55,10 @@ build() {
     image_classpath+=":$jar"
   done
   (cd "$work" && "$JAVA_HOME/bin/native-image" --no-fallback \
-    -H:+UnlockExperimentalVMOptions -H:+EnforceMaxRuntimeCompileMethods -H:MaxRuntimeCompileMethods=0 \
+    -Dores.native.build-mode=aot -Dores.native.ref-mode=compressed32 \
+    --initialize-at-build-time=dev.oreslang.runtime.NativeBuildMode \
+    '--initialize-at-run-time=dev.oreslang.runtime.TraceParent$RuntimeEntropy,dev.oreslang.runtime.MonotonicTimerDriver$Holder' \
+    -H:+UnlockExperimentalVMOptions -H:+UseCompressedReferences -H:+EnforceMaxRuntimeCompileMethods -H:MaxRuntimeCompileMethods=0 \
     -H:-UnlockExperimentalVMOptions -cp "$image_classpath" "$entry" guest) >&2
   mv "$work" "$folder"
 }

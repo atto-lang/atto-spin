@@ -34,7 +34,7 @@ def run():
         reader = threading.Thread(target=read_stdout, daemon=True)
         reader.start()
         try:
-            expect(lines.get(timeout=30) == "SPIN_RENDER_READY", "guest readiness marker absent")
+            expect(lines.get(timeout=int(os.environ.get("SPIN_GUEST_STARTUP_SECONDS", "30"))) == "SPIN_RENDER_READY", "guest readiness marker absent")
             announced_port = lines.get(timeout=5)
             expect(announced_port is not None and announced_port.isdecimal(), "guest listener port absent")
             port = int(announced_port)
