@@ -90,8 +90,9 @@ fn violations(source: &str) -> Vec<String> {
                 // `x.f(...) {`, `return f(...) :` and `c ? f(...) : d` are calls.
                 let before = |back: usize| open.checked_sub(back).map_or("", text);
                 let call = matches!(before(2), "." | "?" | "return");
-                let signature = !call && matches!(text(at + 1), "->" | "=>" | ":" | "{");
-                // `f(mut this)(int x)`: the receiver has its own list.
+                let signature = before(1) == "mtd"
+                    || (!call && matches!(text(at + 1), "->" | "=>" | ":" | "{"));
+                // A second list can follow a receiver or a returned callable.
                 let receiver = text(at + 1) == "(";
                 for word in words {
                     let parameter_only = PARAMETER_ONLY.contains(&text(word));
@@ -125,7 +126,7 @@ fn violations(source: &str) -> Vec<String> {
                 }
             }
             word if CALL_ONLY.contains(&word) || PARAMETER_ONLY.contains(&word) => {
-                if word == "mut" && at > 0 && text(at - 1) == "borrow!" {
+                if word == "mut" && at > 0 && matches!(text(at - 1), "borrow!" | "let" | "val") {
                     continue;
                 }
                 let name = text(at + 1).chars().next();
@@ -177,6 +178,7 @@ mod tests {
     fn call_operators_are_refused_in_signatures() {
         for op in ["borrow!", "take!", "share!", "copy!"] {
             for signature in [
+                format!("mtd ({op} self: T) f(): int {{}}"),
                 format!("fnc f(int i,\n {op} T t): T {{ return t; }}"),
                 format!("fnc f(fnc({op} T) => int cb): int {{ return 0; }}"),
                 format!("val f = |{op} T p| -> p.x;"),
@@ -207,6 +209,9 @@ mod tests {
     #[test]
     fn other_code_is_left_alone() {
         for source in [
+            "pub mtd (mut self: Ledger) acquire(): int {}",
+            "map(|x| -> { let mut int n = x; return n; });",
+            "make(take! owner)(42);",
             "write(borrow! mut owner);",
             "apply(|mut Item x| -> x.n);",
             "ok ? read(borrow! x) : other;",

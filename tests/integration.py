@@ -32,7 +32,7 @@ def main():
         threading.Thread(target=lambda: [lines.put(line.strip()) for line in server.stdout], daemon=True).start()
         threading.Thread(target=lambda: [errors.append(line) for line in server.stderr], daemon=True).start()
         try:
-            if lines.get(timeout=15) != 'true':
+            if lines.get(timeout=int(os.environ.get("SPIN_GUEST_STARTUP_SECONDS", "15"))) != 'true':
                 raise AssertionError('builder must reject a second build')
             port = int(lines.get(timeout=5))
             def req(path, method='GET', body=None, headers=None, connection=None):
@@ -198,7 +198,7 @@ def concurrent_profile():
         reader = threading.Thread(target=collect, daemon=True)
         reader.start()
         try:
-            port = int(port_line.get(timeout=20))
+            port = int(port_line.get(timeout=int(os.environ.get("SPIN_GUEST_STARTUP_SECONDS", "20"))))
 
             def request(path):
                 with contextlib.closing(http.client.HTTPConnection('127.0.0.1', port, timeout=8)) as conn:

@@ -6,6 +6,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 # Advance the readiness loop without wall-clock sleeps or network requests.
+unset SPIN_GUEST_STARTUP_SECONDS
 polls=0
 sleep() {
   [[ $1 == 0.1 ]] || exit 1
@@ -33,6 +34,13 @@ for incomplete in '' 123; do
   reject '300 readiness polls'
   [[ $polls == 300 ]]
 done
+polls=0
+SPIN_GUEST_STARTUP_SECONDS=2 reject '20 readiness polls'
+[[ $polls == 20 ]]
+for bad in 0 02 10000 '2+1'; do
+  SPIN_GUEST_STARTUP_SECONDS=$bad reject 'invalid guest startup deadline'
+done
+[[ $polls == 20 ]]
 for valid in 1 65535; do
   printf '%s\nother output\n' "$valid" >"$tmp/out"
   [[ $(wait_for_guest_port "$$" "$tmp/out") == "$valid" ]]
