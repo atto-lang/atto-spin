@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Fixed-workload socket checks for the actual profiled and sustained actor pools."""
+import argparse
 import concurrent.futures
 import contextlib
 import http.client
@@ -73,26 +74,45 @@ def complete(guest, folder, port):
     return (folder / 'stdout.log').read_text().splitlines()
 
 
-def profile_pool():
-    with fixture('profiled-pooled-server.atto') as (guest, folder, port):
+def load_server():
+    with fixture('load-server.atto') as (guest, folder, port):
+        modes = ['shared', 'isolated'] * 16
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+            responses = list(pool.map(lambda mode: request(port, '/' + mode), modes))
+        for mode, (status, headers, body) in zip(modes, responses):
+            if (status, headers.get('x-actor-mode'), body) != (200, mode, b'ok\n'):
+                raise AssertionError(f'Unexpected load response for {mode}')
+            if ';dur=' not in headers.get('server-timing', ''):
+                raise AssertionError('Missing guest server timing')
+        lines = complete(guest, folder, port)
+        accepted, rejected, completed, active, peak = counters(lines, 'SERVER_COUNTERS', 5)
+        if (accepted, rejected, completed, active) != (33, 0, 33, 0) or not 1 <= peak <= accepted:
+            raise AssertionError('Unexpected load server retirement counters')
+        print(json.dumps({'fixture': 'load-server.atto', 'responses': len(modes),
+                          'accepted': accepted, 'completed': completed, 'active': active, 'result': 'PASS'}))
+
+
+def actor_pool(*, profile):
+    source = 'profiled-pooled-server.atto' if profile else 'pooled-server.atto'
+    with fixture(source) as (guest, folder, port):
         # Twice the pool size per mode, so fresh actors per request would show
         # 64 identities and exceed the bound of 32.
         per_mode = 64
         modes = ['shared', 'isolated'] * per_mode
         with concurrent.futures.ThreadPoolExecutor(max_workers=16) as pool:
-            responses = list(pool.map(lambda mode: request(port, '/' + mode, profile=True), modes))
+            responses = list(pool.map(lambda mode: request(port, '/' + mode, profile=profile), modes))
         workers = {mode: set() for mode in set(modes)}
         first_uses = dict.fromkeys(workers, 0)
         for mode, (status, headers, body) in zip(modes, responses):
             if (status, headers.get('x-actor-mode'), body) != (200, mode, b'ok\n'):
-                raise AssertionError(f'Unexpected profiled {mode} response')
+                raise AssertionError(f'Unexpected pool {mode} response')
             worker = headers.get('x-worker')
             if not worker or headers.get('x-reused') not in ('yes', 'no'):
                 raise AssertionError('Missing actual pooled actor identity or reuse flag')
             workers[mode].add(worker)
             first_uses[mode] += headers['x-reused'] == 'no'
         if any(not 1 <= len(identities) <= 32 for identities in workers.values()):
-            raise AssertionError('Profiled actor pool exceeded its configured ownership bound')
+            raise AssertionError('Actor pool exceeded its configured ownership bound')
         if any(first_uses[mode] != len(identities) for mode, identities in workers.items()):
             raise AssertionError('Each pooled actor must report exactly one first use')
         if workers['shared'] & workers['isolated']:
@@ -100,7 +120,11 @@ def profile_pool():
         lines = complete(guest, folder, port)
         accepted, rejected, completed, active, peak = counters(lines, 'SERVER_COUNTERS', 5)
         if (accepted, rejected, completed, active) != (len(modes) + 1, 0, len(modes) + 1, 0) or not 2 <= peak <= accepted:
-            raise AssertionError('Unexpected profiled pool retirement counters')
+            raise AssertionError('Unexpected pool retirement counters')
+        if not profile:
+            print(json.dumps({'fixture': source, 'responses': len(modes),
+                              'accepted': accepted, 'completed': completed, 'active': active, 'result': 'PASS'}))
+            return
         # Reuse the original telemetry oracle: every sampled request must have
         # all 11 timing phases and the exact pre-dispatch timing decomposition.
         (folder / 'result.json').write_text(json.dumps({'sampled_requests': len(modes), 'profile_schema': 2}))
@@ -139,5 +163,12 @@ def sustained_pool():
 
 
 if __name__ == '__main__':
-    profile_pool()
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--include-unprofiled', action='store_true',
+                        help='Also run the separate load and unprofiled pool executables')
+    args = parser.parse_args()
+    if args.include_unprofiled:
+        load_server()
+        actor_pool(profile=False)
+    actor_pool(profile=True)
     sustained_pool()
