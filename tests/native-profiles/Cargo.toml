@@ -1,0 +1,13 @@
+[package]
+name = "native-profiles"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "native-profiles"
+path = "../native-profiles.rs"
+
+[dependencies]
+httparse = "1"
+serde_json = "1"

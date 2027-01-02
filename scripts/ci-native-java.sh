@@ -51,4 +51,5 @@ for carriers in 1 4; do
   done
   printf 'NATIVE_SPIN_HTTP_PASS backend=java carriers=%s\n' "$carriers"
 done
+run bash scripts/check-native-profiles.sh java "$ORESLANG_COMPILER" 2>&1 | tee "$output/rust-profiles.log"
 verify_checkouts

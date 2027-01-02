@@ -153,5 +153,6 @@ PY
     run python3 -B "$root/tests/native-pooled-replay.py" 2>&1 | tee "$output/pooled-$carriers.log"
     printf 'NATIVE_SPIN_APPLICATION_PASS backend=%s carriers=%s\n' "$backend" "$carriers"
 done
+run bash "$root/scripts/check-native-profiles.sh" "$backend" "$adapter" 2>&1 | tee "$output/rust-profiles.log"
 verify_checkout "$root" "$spin_sha"
 verify_checkout "$compiler_root" "$compiler_sha"
