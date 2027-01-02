@@ -1,6 +1,6 @@
 //! Black-box checks for precompiled Spin server, render and profiled concurrent guests.
 //! cargo build --locked --manifest-path tests/native-profiles/Cargo.toml
-//! native-profiles {server|burst|render|concurrent} /absolute/path/to/guest [guest arguments...]
+//! native-profiles {server|burst|render|concurrent|pooled} /absolute/path/to/guest [guest arguments...]
 #[path = "native-profiles/server.rs"]
 mod server;
 use serde_json::{json, Value};
@@ -290,11 +290,11 @@ impl Drop for Guest {
 fn run() -> Result<()> {
     let mut args = env::args_os().skip(1);
     let usage = || {
-        invalid("usage: native-profiles {server|burst|render|concurrent} /absolute/guest [guest arguments...]")
+        invalid("usage: native-profiles {server|burst|render|concurrent|pooled} /absolute/guest [guest arguments...]")
     };
     let mode = args.next().ok_or_else(usage)?;
     let mode = match mode.to_str() {
-        Some(name @ ("server" | "burst" | "render" | "concurrent")) => name,
+        Some(name @ ("server" | "burst" | "render" | "concurrent" | "pooled")) => name,
         _ => return Err(usage()),
     };
     let render = mode == "render";
@@ -352,7 +352,12 @@ fn run() -> Result<()> {
     guest.running()?;
     let mut receipt = None;
     let mut bursts = None;
-    if mode == "burst" {
+    let mut workers = None;
+    if mode == "pooled" {
+        workers = Some(server::pooled::exercise(port)?);
+        guest.running()?;
+        Case::Stop.request(port)?;
+    } else if mode == "burst" {
         bursts = Some(server::bursts(port)?);
     } else if server {
         receipt = Some(server::exercise(port)?);
@@ -383,7 +388,12 @@ fn run() -> Result<()> {
     reader
         .join()
         .map_err(|_| invalid("stdout thread panicked"))??;
-    if let Some(count) = bursts {
+    if let Some(workers) = workers {
+        println!(
+            "{}",
+            server::pooled::receipt(workers, rx.into_iter().collect())?
+        );
+    } else if let Some(count) = bursts {
         println!(
             "{}",
             server::burst_receipt(count, &rx.into_iter().collect::<Vec<_>>())?

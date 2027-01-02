@@ -17,14 +17,23 @@ cargo build --locked --manifest-path tests/native-profiles/Cargo.toml
 | burst | `tests/server.atto` | 20 bursts of eight clients making 10 requests each, all 1,600 bodies and actor modes correct, 800 distinct shared request IDs, zero active at stop |
 | render | `examples/render.atto` | 16 exact HTML responses in each actor mode, including escaped and multibyte text |
 | concurrent | `tests/profiled-concurrent-server.atto` | 32 routing events, overlapping requests, 33 accepted and completed including stop, zero active or rejected |
+| pooled | `tests/profiled-pooled-server.atto` | 128 requests across 16 clients, 64 per actor domain, one first use per worker, 11 measurements per trace, 129 completed including stop |
 
 The render example runs indefinitely, so the test terminates it after all pages
-match. The other three profiles check graceful retirement. The fixed wire
+match. The other profiles check graceful retirement. The fixed wire
 inputs in `fixtures.rs` mirror the cases in `tests/transport_security.py`.
 Keep the two sets synchronized when the contract changes.
 
 Native CI runs the client after publishing the executables. Its adapters check
 the cached programs and replace themselves with the guest process. Existing
-ownership, source and HTTP checks still run. All four native compilers run
-each profile with one and four root carriers. Truffle runs from `atto-source.graal` are separate
-from direct Java AOT receipts.
+ownership, source and HTTP checks still run. The LLVM, Cranelift and .NET
+portable adapters also publish the profiled pool guest. They run all five
+profiles with one and four root carriers. Java and Graal currently prepare
+the first four profiles. Hosted Truffle results are separate from direct
+Java AOT receipts.
+
+For an isolated replay, pass `pooled` and the compiled profiled pool guest.
+The client requests shutdown after the last response, without adding a
+sleep. It waits for exit and checks the complete output. An incomplete
+trace reports its request ID and missing phases. Worker reuse is checked
+independently of the order in which clients receive their replies.
