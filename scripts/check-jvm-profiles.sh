@@ -8,12 +8,12 @@ compiler="$(cd "$2" && pwd -P)"
 export SPIN_JAVA_CHECKOUT="$compiler"
 case "$backend" in
     graal)
-        pin="$(git show HEAD:JAVA_SPEC_TIP_REF)"
-        [[ $(cat JAVA_SPEC_TIP_REF) == "$pin" ]]
+        pin="$(git show HEAD:GRAAL_RUNTIME_REF)"
+        [[ $(cat GRAAL_RUNTIME_REF) == "$pin" ]]
         ;;
     java-classfile)
-        pin=${COMPILER_REVISION:?}
-        [[ $pin != "$(git show HEAD:JAVA_SPEC_TIP_REF)" ]]
+        pin="$(git show HEAD:JAVA_AOT_REF)"
+        [[ $(cat JAVA_AOT_REF) == "$pin" && $pin != "$(git show HEAD:GRAAL_RUNTIME_REF)" ]]
         [[ "$(git -C "$compiler" rev-parse 'HEAD^{tree}')" == "${COMPILER_TREE:?}" ]]
         ;;
     *) exit 64 ;;
@@ -28,7 +28,7 @@ printf 'backend=%s compiler=%s tree=%s spin=%s\n' "$backend" "$pin" \
     "$(git -C "$compiler" rev-parse 'HEAD^{tree}')" "$(git rev-parse HEAD)"
 if [[ $backend == graal ]]; then
     export SPIN_JAVA_SHA="$pin"
-    adapter="$PWD/scripts/adapters/java-candidate.sh"
+    adapter="$PWD/scripts/adapters/graal-guest.sh"
 else
     output="$(mktemp -d "${RUNNER_TEMP:?}/spin-classfile.XXXXXX")"
     export SPIN_JAVA_CLASSES="$output/programs"

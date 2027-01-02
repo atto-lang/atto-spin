@@ -8,7 +8,7 @@
 //!     git ls-files -z -- '*.atto' | xargs -0 ./check-signatures
 use std::process::ExitCode;
 
-const CALL_ONLY: [&str; 5] = ["borrow!", "take!", "share!", "copy!", "copy!!"];
+const CALL_ONLY: [&str; 6] = ["move!", "borrow!", "take!", "share!", "copy!", "copy!!"];
 const PARAMETER_ONLY: [&str; 2] = ["mut", "rebind"];
 
 struct Token {
@@ -57,7 +57,7 @@ fn tokens(source: &str) -> Vec<Token> {
                     while chars.get(at) == Some(&'!') && chars.get(at + 1) != Some(&'=') {
                         at += 1;
                     }
-                } else if c == '-' && next == Some('>') {
+                } else if matches!(c, '-' | '=') && next == Some('>') {
                     at += 1;
                 }
                 text.extend(&chars[start..at]);
@@ -76,7 +76,11 @@ fn violations(source: &str) -> Vec<String> {
     let mut errors = Vec::new();
     // Each open parenthesis with the ownership words directly inside it.
     let mut groups: Vec<(usize, Vec<usize>)> = Vec::new();
+    let mut lambda_end = 0;
     for at in 0..tokens.len() {
+        if at < lambda_end {
+            continue;
+        }
         match text(at) {
             "(" => groups.push((at, Vec::new())),
             ")" => {
@@ -86,7 +90,7 @@ fn violations(source: &str) -> Vec<String> {
                 // `x.f(...) {`, `return f(...) :` and `c ? f(...) : d` are calls.
                 let before = |back: usize| open.checked_sub(back).map_or("", text);
                 let call = matches!(before(2), "." | "?" | "return");
-                let signature = !call && matches!(text(at + 1), "->" | ":" | "{");
+                let signature = !call && matches!(text(at + 1), "->" | "=>" | ":" | "{");
                 // `f(mut this)(int x)`: the receiver has its own list.
                 let receiver = text(at + 1) == "(";
                 for word in words {
@@ -100,7 +104,30 @@ fn violations(source: &str) -> Vec<String> {
                     errors.push(format!("{line}: {} in {place} list", text(word)));
                 }
             }
+            "|" if at > 0 && matches!(text(at - 1), "=" | "(" | "," | "return" | "->") => {
+                // A lambda head has its own scope even inside a call.
+                let Some(end) =
+                    (at + 1..tokens.len()).find(|&i| matches!(text(i), "|" | ";" | "{" | "}"))
+                else {
+                    continue;
+                };
+                if text(end) == "|" && matches!(text(end + 1), "->" | "=>") {
+                    lambda_end = end;
+                    for i in at + 1..end {
+                        if CALL_ONLY.contains(&text(i)) {
+                            errors.push(format!(
+                                "{}: {} in parameter list",
+                                tokens[i].line,
+                                text(i)
+                            ));
+                        }
+                    }
+                }
+            }
             word if CALL_ONLY.contains(&word) || PARAMETER_ONLY.contains(&word) => {
+                if word == "mut" && at > 0 && text(at - 1) == "borrow!" {
+                    continue;
+                }
                 let name = text(at + 1).chars().next();
                 if name.is_some_and(|c| c.is_alphabetic() || c == '_') {
                     if let Some((_, words)) = groups.last_mut() {
@@ -151,6 +178,8 @@ mod tests {
         for op in ["borrow!", "take!", "share!", "copy!"] {
             for signature in [
                 format!("fnc f(int i,\n {op} T t): T {{ return t; }}"),
+                format!("fnc f(fnc({op} T) => int cb): int {{ return 0; }}"),
+                format!("val f = |{op} T p| -> p.x;"),
                 format!("handle({op} T t) -> void;"),
                 format!("pub constructor({op} T t) {{}}"),
                 format!("pub f(mut self)({op} T t) -> void {{}}"),
@@ -178,6 +207,8 @@ mod tests {
     #[test]
     fn other_code_is_left_alone() {
         for source in [
+            "write(borrow! mut owner);",
+            "apply(|mut Item x| -> x.n);",
             "ok ? read(borrow! x) : other;",
             "/* f(take! T t): */ // f(take! T t):\nval a = \"g(copy! T x):\\\"\";",
             "f(!mut_flag) { }",

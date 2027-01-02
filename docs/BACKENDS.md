@@ -4,13 +4,13 @@
 
 The [native CI matrix](../.github/workflows/native-spin.yml) pins all four compilers by commit and tree. The [portable replay](../scripts/replay-native-portable.sh) runs LLVM, Cranelift and .NET. The [direct Java job](../scripts/ci-native-java.sh) uses [atto-source.java](https://github.com/atto-lang/atto-source.java) to emit classfiles, then builds and executes Native Image binaries. Both jobs run the HTTP profiles with one and four control carriers.
 
-The separate [hosted workflow](../.github/workflows/spec-tip-java.yml) runs Truffle on the JVM. Check out [atto-source.graal](https://github.com/atto-lang/atto-source.graal) at the commit in `JAVA_SPEC_TIP_REF`, then run the following command from a clean Spin checkout with its submodules initialized.
+The separate [hosted workflow](../.github/workflows/spec-tip-graal.yml) runs Truffle on the JVM. Check out [atto-source.graal](https://github.com/atto-lang/atto-source.graal) at the commit in `GRAAL_RUNTIME_REF`, then run the following command from a clean Spin checkout with its submodules initialized.
 
 ```sh
-bash scripts/replay-spec-tip-java.sh --compiler-tests /absolute/path/to/atto-source.graal
+bash scripts/replay-spec-tip-graal.sh --compiler-tests /absolute/path/to/atto-source.graal
 ```
 
-The `java-classfile` job uses the same direct Java compiler revision as the Native Image job. It invokes `HttpRootAotCli` once per guest, verifies the emitted entry point and runs those classes directly with `java`. It records the hashes separately from the native executables.
+The `java-classfile` job uses the same [JAVA_AOT_REF](../JAVA_AOT_REF) as the Native Image job. It invokes `HttpRootAotCli` once per guest, verifies the emitted entry point and runs those classes directly with `java`. It records the hashes separately from the native executables.
 
 The two JVM jobs run the Rust HTTP profiles and the mixed and actor profile suites at one and four control workers. Hosted Truffle reads `ORES_CONTROL_WORKERS`. The direct classfile launcher sets `ores.runtime.control.parallelism`. Their receipts identify the execution mode as `graal` or `java-classfile`. Only the Native Image job supplies the native Java result.
 

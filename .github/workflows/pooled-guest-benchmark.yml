@@ -1,8 +1,8 @@
-name: Spin pooled actor real guest benchmark
+name: Spin pooled actor Graal guest benchmark
 on:
   pull_request:
     paths:
-      - 'JAVA_SPEC_TIP_REF'
+      - 'GRAAL_RUNTIME_REF'
       - 'SPEC_TIP_REF'
       - '.gitmodules'
       - 'dependencies/**'
@@ -20,7 +20,9 @@ on:
 permissions:
   contents: read
 jobs:
-  java-pooled-benchmark:
+  graal-pooled-benchmark:
+    # Keep the published GitHub check context stable.
+    name: java-pooled-benchmark
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
@@ -35,12 +37,12 @@ jobs:
         run: |
           set -euo pipefail
           bash scripts/verify_ci_checkout_head.sh
-          for pinfile in JAVA_SPEC_TIP_REF SPEC_TIP_REF; do
+          for pinfile in GRAAL_RUNTIME_REF SPEC_TIP_REF; do
             pin="$(git show "HEAD:$pinfile")"
             [[ "$pin" =~ ^[0-9a-f]{40}$ ]]
             test "$(cat "$pinfile")" = "$pin"
           done
-          for script in scripts/replay-spec-tip-java.sh scripts/replay-router-candidate.sh scripts/check-portable-server.sh; do
+          for script in scripts/replay-spec-tip-graal.sh scripts/replay-router-candidate.sh scripts/check-portable-server.sh; do
             bash -n "$script"
           done
       - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
@@ -58,7 +60,7 @@ jobs:
           compiler="$RUNNER_TEMP/atto-source.graal"
           git init "$compiler"
           git -C "$compiler" remote add origin https://github.com/atto-lang/atto-source.graal.git
-          pin="$(git show HEAD:JAVA_SPEC_TIP_REF)"
+          pin="$(git show HEAD:GRAAL_RUNTIME_REF)"
           git -C "$compiler" fetch --depth=1 origin "$pin"
           git -C "$compiler" checkout --detach FETCH_HEAD
           test "$(git -C "$compiler" rev-parse HEAD)" = "$pin"
@@ -86,18 +88,18 @@ jobs:
         run: |
           set -euo pipefail
           compiler="$RUNNER_TEMP/atto-source.graal"
-          bash scripts/replay-spec-tip-java.sh "$compiler"
-          SPIN_JAVA_SHA="$(git show HEAD:JAVA_SPEC_TIP_REF)"
+          bash scripts/replay-spec-tip-graal.sh "$compiler"
+          SPIN_JAVA_SHA="$(git show HEAD:GRAAL_RUNTIME_REF)"
           export SPIN_JAVA_CHECKOUT="$compiler" SPIN_JAVA_SHA
           if [[ "$FULL_MATRIX" == true ]]; then
-            python3 -B scripts/sustained-matrix.py --candidate-java --warmup 10 --duration 180 --concurrency 100,1000,10000 --out "$RUNNER_TEMP/pooled-results"
+            python3 -B scripts/sustained-matrix.py --candidate-graal --warmup 10 --duration 180 --concurrency 100,1000,10000 --out "$RUNNER_TEMP/pooled-results"
           else
-            python3 -B scripts/sustained-matrix.py --candidate-java --warmup 1 --duration 8 --concurrency 8 --out "$RUNNER_TEMP/pooled-results"
+            python3 -B scripts/sustained-matrix.py --candidate-graal --warmup 1 --duration 8 --concurrency 8 --out "$RUNNER_TEMP/pooled-results"
           fi
       - name: Upload pooled performance and validation receipts
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: spin-java-pooled-results
+          name: spin-graal-pooled-results
           path: ${{ runner.temp }}/pooled-results/*.json
           if-no-files-found: ignore

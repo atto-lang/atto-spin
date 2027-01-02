@@ -8,7 +8,7 @@ spin_sha=$2
 compiler_dir=$3
 compiler_sha=$4
 adapter=$5
-case "$backend" in java|llvm|cranelift|net) ;; *) die 'unknown backend';; esac
+case "$backend" in graal|java|llvm|cranelift|net) ;; *) die 'unknown backend';; esac
 [[ $spin_sha =~ ^[0-9a-f]{40}$ && $compiler_sha =~ ^[0-9a-f]{40}$ ]] || die 'full commit SHAs required'
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 compiler_dir="$(cd "$compiler_dir" && pwd -P)"
