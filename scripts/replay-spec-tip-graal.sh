@@ -7,14 +7,14 @@ if [[ ${1:-} == --compiler-tests ]]; then
   compiler_tests=true
   shift
 fi
-[[ $# == 1 ]] || { echo 'usage: replay-spec-tip-java.sh [--compiler-tests] CLEAN_JAVA_CHECKOUT' >&2; exit 64; }
+[[ $# == 1 ]] || { echo 'usage: replay-spec-tip-graal.sh [--compiler-tests] CLEAN_GRAAL_CHECKOUT' >&2; exit 64; }
 src="$(cd "$1" && pwd -P)" || { echo "Cannot resolve compiler checkout" >&2; exit 65; }
 cd "$root"
 spin_sha="$(git rev-parse --verify HEAD)"
-pin="$(git show HEAD:JAVA_SPEC_TIP_REF)"
+pin="$(git show HEAD:GRAAL_RUNTIME_REF)"
 spec="$(git show HEAD:SPEC_TIP_REF)"
 [[ "$pin" =~ ^[0-9a-f]{40}$ && "$spec" =~ ^[0-9a-f]{40}$ ]] || exit 65
-for pinfile in JAVA_SPEC_TIP_REF SPEC_TIP_REF; do
+for pinfile in GRAAL_RUNTIME_REF SPEC_TIP_REF; do
   [[ -f "$pinfile" && ! -L "$pinfile" ]] || exit 65
   expected_blob="$(git rev-parse "HEAD:$pinfile")" || exit 65
   index_blob="$(git rev-parse ":$pinfile")" || exit 65
@@ -110,4 +110,4 @@ printf 'GUEST_RUNTIME=atto-source.graal\nSPEC_TARGET_HEAD=%s\nSPIN_TREE=%s\nCOMP
 mvn -version
 sha256sum "$src/target/classes/dev/oreslang/launcher/OresMain.class" "$src/target/classpath.txt"
 export SPIN_JAVA_CHECKOUT="$src" SPIN_JAVA_SHA="$pin" SPIN_JAVA_BIN="$java_bin"
-exec bash "$root/scripts/check-portable-server.sh" java "$spin_sha" "$src" "$pin" "$root/scripts/adapters/java-candidate.sh"
+exec bash "$root/scripts/check-portable-server.sh" graal "$spin_sha" "$src" "$pin" "$root/scripts/adapters/graal-guest.sh"

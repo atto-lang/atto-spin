@@ -2,7 +2,7 @@
 
 **Candidate / unqualified.** This replay exercises the existing Java HotReloadManager code-unit publication API, not a second route authority. The fixture uses a stable loopback JDK HTTP listener with actual imported runtime classes and independently loaded Atto source. It is intentionally restricted to trusted, import-free scalar responses and no detached tasks. It is not a native Spin HttpExchange integration or same-incarnation actor upgrade. No deployment management endpoint is exposed.
 
-Run: `bash scripts/test-hot-deploy-java.sh /path/to/exact/atto-source.java` (JDK 25, Maven). The independently committed HOT_DEPLOY_JAVA_REF leaves historical source/compiler receipts unchanged.
+Run: `bash scripts/test-hot-deploy-graal.sh /path/to/exact/atto-source.graal` (JDK 25, Maven). The independently committed GRAAL_HOT_DEPLOY_REF leaves historical source/compiler receipts unchanged.
 
 The acceptance harness verifies staged-but-unpublished code, abort, actual failing guest initialization, stable old route, atomic select-and-pin, new requests on v2 while an admitted v1 request remains pinned, independent shared code-unit continuity, retirement refusal while pinned, bounded wait for release, and rollback by loading v1 as a new generation. It keeps the response lease until host response close; this does not attest native kernel/FFI quiescence.
 
