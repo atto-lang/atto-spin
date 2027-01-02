@@ -2,9 +2,9 @@
 
 ## Current application replays
 
-The [native CI matrix](../.github/workflows/native-spin.yml) pins LLVM, Cranelift and .NET by commit and tree. [The replay](../scripts/replay-native-portable.sh) checks those sources, executes each guest and records receipts for one and four carriers. For Java, use `bash scripts/replay-spec-tip-java.sh --compiler-tests /absolute/path/to/atto-source.java` at the revision in `JAVA_SPEC_TIP_REF`. This runs the JVM guest. It makes no native-image claim.
+The [native CI matrix](../.github/workflows/native-spin.yml) pins LLVM, Cranelift and .NET by commit and tree. [The replay](../scripts/replay-native-portable.sh) checks those sources, executes each guest and records receipts for one and four carriers. The direct Java workflow reads `JAVA_AOT_REF` and builds HTTP executables with `HttpRootAotCli`. For Graal, use `bash scripts/replay-spec-tip-graal.sh --compiler-tests /absolute/path/to/atto-source.graal` at the revision in `GRAAL_RUNTIME_REF`. This runs the JVM guest. It makes no native-image claim.
 
-All four replays exercise the mixed handler that calls `spin.text(take! request, 200, body)`. Each must reject a loan to that parameter, whose value the function keeps, the obsolete argument qualifier and a second use after transfer. `scripts/check-signatures.rs` rejects `take!` and the other call operators in signatures, because the compilers still accept them there. A successful compile alone does not establish application parity.
+The Graal replay and native replays exercise the mixed handler that calls `spin.text(take! request, 200, body)`. Each must reject a loan to that parameter, whose value the function keeps, the obsolete argument qualifier and a second use after transfer. `scripts/check-signatures.rs` rejects `take!` and the other call operators in signatures before compiler execution. A successful compile alone does not establish application parity.
 
 ## Legacy checker scope
 

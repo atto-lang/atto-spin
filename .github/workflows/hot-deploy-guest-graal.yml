@@ -1,17 +1,19 @@
-name: Spin hot deployment guest HTTP replay
+name: Spin hot deployment Graal guest HTTP replay
 on:
   pull_request:
     paths:
-      - 'HOT_DEPLOY_JAVA_REF'
+      - 'GRAAL_HOT_DEPLOY_REF'
       - 'examples/hot-deploy/**'
       - 'verification/hot-deploy/**'
-      - 'scripts/test-hot-deploy-java.sh'
-      - '.github/workflows/hot-deploy-guest-java.yml'
+      - 'scripts/test-hot-deploy-graal.sh'
+      - '.github/workflows/hot-deploy-guest-graal.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  java-hot-deploy:
+  graal-hot-deploy:
+    # Keep the published GitHub check context stable.
+    name: java-hot-deploy
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -33,7 +35,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          pin="$(git show HEAD:HOT_DEPLOY_JAVA_REF)"
+          pin="$(git show HEAD:GRAAL_HOT_DEPLOY_REF)"
           [[ "$pin" =~ ^[0-9a-f]{40}$ ]]
           git init "$RUNNER_TEMP/compiler"
           git -C "$RUNNER_TEMP/compiler" remote add origin https://github.com/atto-lang/atto-source.graal.git
@@ -41,4 +43,4 @@ jobs:
           git -C "$RUNNER_TEMP/compiler" checkout --detach FETCH_HEAD
           git -C "$RUNNER_TEMP/compiler" submodule update --init --recursive
       - name: Execute real guest generations over stable loopback HTTP listener
-        run: bash scripts/test-hot-deploy-java.sh "$RUNNER_TEMP/compiler"
+        run: bash scripts/test-hot-deploy-graal.sh "$RUNNER_TEMP/compiler"

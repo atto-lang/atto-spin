@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Canonical Java candidate adapter. Does not change legacy SOURCE_REF.
+# Graal guest adapter. Does not change legacy SOURCE_REF.
 set -euo pipefail
 : "${SPIN_JAVA_CHECKOUT:?Set SPIN_JAVA_CHECKOUT to the reviewed canonical compiler checkout}"
 : "${SPIN_JAVA_SHA:?Set SPIN_JAVA_SHA to the full compiler commit SHA}"
@@ -17,7 +17,7 @@ expected="$(sed -n 's:.*<graalvm.version>\(.*\)</graalvm.version>.*:\1:p' "$src/
 version="$("$java_bin" -version 2>&1)"
 # Oracle GraalVM and GraalVM CE of the same release carry the same Truffle version.
 if [[ -z "$expected" || ( "$version" != *"GraalVM $expected+"* && "$version" != *"GraalVM CE $expected+"* ) ]]; then
-  printf 'The Java candidate adapter requires GraalVM %s, the Truffle version the compiler pins. Found:\n%s\n' "$expected" "$version" >&2
+  printf 'The Graal guest adapter requires GraalVM %s, the Truffle version the compiler pins. Found:\n%s\n' "$expected" "$version" >&2
   exit 65
 fi
 classpath="$(cat "$src/target/classpath.txt")"

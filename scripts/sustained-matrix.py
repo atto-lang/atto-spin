@@ -141,23 +141,23 @@ def verify_sources(candidate=False, backend=None):
         }
     if candidate:
         java_dir = Path(os.environ["SPIN_JAVA_CHECKOUT"]).resolve(strict=True)
-        pinfile = ROOT / "JAVA_SPEC_TIP_REF"
+        pinfile = ROOT / "GRAAL_RUNTIME_REF"
         if pinfile.is_symlink() or not pinfile.is_file():
             raise ValueError("invalid candidate pin file")
-        pin = git(ROOT, "show", "HEAD:JAVA_SPEC_TIP_REF")
+        pin = git(ROOT, "show", "HEAD:GRAAL_RUNTIME_REF")
         if not re.fullmatch(r"[0-9a-f]{40}", pin) or os.environ["SPIN_JAVA_SHA"] != pin:
             raise ValueError("candidate compiler pin mismatch")
-        blob = git(ROOT, "rev-parse", "HEAD:JAVA_SPEC_TIP_REF")
-        if git(ROOT, "rev-parse", ":JAVA_SPEC_TIP_REF") != blob or git(ROOT, "hash-object", "--no-filters", str(pinfile)) != blob:
+        blob = git(ROOT, "rev-parse", "HEAD:GRAAL_RUNTIME_REF")
+        if git(ROOT, "rev-parse", ":GRAAL_RUNTIME_REF") != blob or git(ROOT, "hash-object", "--no-filters", str(pinfile)) != blob:
             raise ValueError("candidate pin differs from committed bytes")
         clean_checkout(ROOT, git(ROOT, "rev-parse", "HEAD"))
         clean_checkout(java_dir, pin)
         router = ROOT / "dependencies/http-routing"
         clean_checkout(router, git(ROOT, "rev-parse", "HEAD:dependencies/http-routing"))
-        adapter = ROOT / "scripts/adapters/java-candidate.sh"
+        adapter = ROOT / "scripts/adapters/graal-guest.sh"
         if adapter.is_symlink() or not adapter.is_file() or not os.access(adapter, os.X_OK):
             raise ValueError("invalid candidate adapter")
-        if git(ROOT, "hash-object", "--no-filters", str(adapter)) != git(ROOT, "rev-parse", "HEAD:scripts/adapters/java-candidate.sh"):
+        if git(ROOT, "hash-object", "--no-filters", str(adapter)) != git(ROOT, "rev-parse", "HEAD:scripts/adapters/graal-guest.sh"):
             raise ValueError("candidate adapter differs from committed bytes")
         if not (java_dir / "target/classes/dev/oreslang/launcher/OresMain.class").is_file() or not (java_dir / "target/classpath.txt").is_file():
             raise ValueError("candidate compiler must be built first")
@@ -165,7 +165,7 @@ def verify_sources(candidate=False, backend=None):
         subprocess.run(["bash", str(ROOT / "scripts/check-pins.sh")], cwd=ROOT, check=True)
         java_dir = Path(os.environ["ORESLANG_SOURCE_DIR"]).resolve(strict=True)
     return {
-        "pin_contract": "JAVA_SPEC_TIP_REF" if candidate else "SOURCE_REF",
+        "pin_contract": "GRAAL_RUNTIME_REF" if candidate else "SOURCE_REF",
         "spin_head": git(ROOT, "rev-parse", "HEAD"),
         "spin_tree": git(ROOT, "rev-parse", "HEAD^{tree}"),
         "java_head": git(java_dir, "rev-parse", "HEAD"),
@@ -195,7 +195,7 @@ def run_trial(args, concurrency, mode, env, output):
     with (output / (tag + ".stderr.log")).open("w") as stderr:
         try:
             adapter = (args.backend[3] if args.backend else
-                       str(ROOT / ("scripts/adapters/java-candidate.sh" if args.candidate_java else "scripts/compiler.sh")))
+                       str(ROOT / ("scripts/adapters/graal-guest.sh" if args.candidate_java else "scripts/compiler.sh")))
             startup_begin = time.monotonic()
             process = subprocess.Popen(
                 [adapter, "--platform=server",
@@ -284,7 +284,7 @@ def main():
     parser.add_argument("--pool-size", type=int, default=100)
     parser.add_argument("--capacity", type=int, default=10000)
     backend_mode = parser.add_mutually_exclusive_group()
-    backend_mode.add_argument("--candidate-java", action="store_true", help="use the separately pinned Java candidate adapter, not historical SOURCE_REF")
+    backend_mode.add_argument("--candidate-graal", "--candidate-java", dest="candidate_java", action="store_true", help="use the pinned Graal guest adapter")
     backend_mode.add_argument("--backend", nargs=4, metavar=("NAME", "ROOT", "SHA", "ADAPTER"),
                               help="run a reviewed portable server adapter for an exact compiler revision")
     parser.add_argument("--out", required=True, type=Path)
