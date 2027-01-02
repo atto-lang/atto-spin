@@ -41,7 +41,7 @@ Warmup responses are verified and reconciled with the guest's final counters.
 Latency uses only requests started during measurement. Throughput divides
 those successes by the measurement time plus the final drain. The hosted
 workflow publishes result, provenance, resource and validation JSON in its
-`spin-java-pooled-results` artifact.
+`spin-graal-pooled-results` artifact.
 
 ## Client/server CPU attribution
 
@@ -69,7 +69,7 @@ The pinned compiler exposes `HttpHandler.created` and `HttpHandler.reused`, **no
 
 ### Current compiler candidate replay
 
-Use `--candidate-java` with `SPIN_JAVA_CHECKOUT` and `SPIN_JAVA_SHA` matching committed `JAVA_SPEC_TIP_REF`, after a clean compiler build. The default historical path requires `SOURCE_REF`. The pooled guest workflow runs a short shared/isolated smoke on PR changes and exposes an opt-in 180-second matrix with 10 seconds of warmup per trial. Each trial requires accepted = completed = all verified responses + one stop exchange and created + reused = all verified responses.
+Use `--candidate-graal` with `SPIN_JAVA_CHECKOUT` and `SPIN_JAVA_SHA` matching committed `GRAAL_RUNTIME_REF`, after a clean compiler build. The default historical path requires `SOURCE_REF`. The pooled guest workflow runs a short shared/isolated smoke on PR changes and exposes an opt-in 180-second matrix with 10 seconds of warmup per trial. Each trial requires accepted = completed = all verified responses + one stop exchange and created + reused = all verified responses.
 
 ### Counter wire compatibility
 

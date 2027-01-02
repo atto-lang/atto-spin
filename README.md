@@ -16,9 +16,9 @@ pinned to compiler, router, and telemetry snapshots; it is not a published stabl
 
 ## Run the mixed actor example
 
-Check [native application CI](.github/workflows/native-spin.yml) for the native executables of all four backends. The commands below run [atto-source.graal](https://github.com/atto-lang/atto-source.graal) through Truffle. The existing `JAVA_SPEC_TIP_REF` and `SPIN_JAVA_CHECKOUT` names refer to this runtime in the guest replay and pooled benchmark.
+Check [native application CI](.github/workflows/native-spin.yml) for the native executables of all four backends. The commands below run [atto-source.graal](https://github.com/atto-lang/atto-source.graal) through Truffle. The guest replay and pooled benchmark use `GRAAL_RUNTIME_REF`. Hot deployment uses `GRAAL_HOT_DEPLOY_REF`.
 
-The [direct Java build](scripts/ci-native-java.sh) independently pins [atto-source.java](https://github.com/atto-lang/atto-source.java) in the native workflow. It lowers each HTTP program to JVM classes and builds an application executable. A successful Truffle replay supplies no evidence for this compilation path.
+The [direct Java build](scripts/ci-native-java.sh) independently pins [atto-source.java](https://github.com/atto-lang/atto-source.java) in `JAVA_AOT_REF`. It lowers each HTTP program to JVM classes and builds an application executable. A successful Truffle replay supplies no evidence for this compilation path.
 
 Use a matching GraalVM JDK 25, Maven and a C compiler from a clean Spin checkout. The C compiler builds the library that holds actor state; without it an actor cannot start. The server binds an available loopback port and prints its number.
 
@@ -26,10 +26,10 @@ Use a matching GraalVM JDK 25, Maven and a C compiler from a clean Spin checkout
 git submodule update --init --recursive
 git clone https://github.com/atto-lang/atto-source.graal.git ../atto-source.graal
 export SPIN_JAVA_CHECKOUT="$(cd ../atto-source.graal && pwd -P)"
-export SPIN_JAVA_SHA="$(cat JAVA_SPEC_TIP_REF)"
+export SPIN_JAVA_SHA="$(cat GRAAL_RUNTIME_REF)"
 git -C "$SPIN_JAVA_CHECKOUT" checkout --detach "$SPIN_JAVA_SHA"
 (cd "$SPIN_JAVA_CHECKOUT" && mvn -q -DskipTests clean package dependency:build-classpath -Dmdep.outputFile=target/classpath.txt && sh scripts/build-native-thread.sh)
-export ORESLANG_COMPILER="$PWD/scripts/adapters/java-candidate.sh"
+export ORESLANG_COMPILER="$PWD/scripts/adapters/graal-guest.sh"
 bash tests/mixed-http.sh
 "$ORESLANG_COMPILER" --platform=server --allow-net=127.0.0.1:0 examples/mixed.atto
 ```
@@ -57,7 +57,7 @@ Stop the interactive example with Ctrl+C.
 The last three example files target the current actor, timer, state, and unary
 reply contracts in [atto-spec](https://github.com/atto-lang/atto-spec). LLVM, Cranelift and .NET exercised all six profiles on Spin `6906d26`.
 The [native workflow](.github/workflows/native-spin.yml) reruns them for each change.
-The [Graal guest workflow](.github/workflows/spec-tip-java.yml) exercises the same sources on the JVM.
+The [Graal guest workflow](.github/workflows/spec-tip-graal.yml) exercises the same sources on the JVM.
 All request-specific data stays local to each
 receive. The serial and concurrent routes use one worker each, with monotonically
 increasing per-actor response sequence numbers and a guarded in-flight receive

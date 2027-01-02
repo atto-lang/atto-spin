@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # Builds the pinned Java compiler, then Spin's HTTP programs as native executables, and runs the
-# original HTTP clients against them. The other Spin programs run on the JVM in spec-tip-java.yml.
+# original HTTP clients against them. The other Spin programs run on the JVM in spec-tip-graal.yml.
 set -euo pipefail
-: "${COMPILER_REVISION:?}" "${SPIN_REVISION:?}" "${RUNNER_TEMP:?}" "${JAVA_HOME:?}"
+mode=${1:-native}
+case "$mode" in native|java-classfile) ;; *) exit 64 ;; esac
+: "${SPIN_REVISION:?}" "${RUNNER_TEMP:?}" "${JAVA_HOME:?}"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+COMPILER_REVISION="$(git -C "$root" show HEAD:JAVA_AOT_REF)"
 compiler="$RUNNER_TEMP/spin-java-compiler"
 output="$RUNNER_TEMP/spin-native-receipts"
 mkdir -p "$output"
@@ -20,13 +23,21 @@ verify_checkouts() {
   test -z "$(git -C "$root" status --porcelain --untracked-files=all --ignore-submodules=none)"
 }
 verify_checkouts
-printf 'compiler=atto-source.java execution=direct-aot commit=%s tree=%s\n' "$COMPILER_REVISION" "$COMPILER_TREE" | tee "$output/compiler-identity.txt"
+execution=direct-aot
+if [[ $mode == java-classfile ]]; then execution=java-classfile; fi
+printf 'compiler=atto-source.java execution=%s commit=%s tree=%s\n' "$execution" "$COMPILER_REVISION" "$COMPILER_TREE" | tee "$output/compiler-identity.txt"
 (
   cd "$compiler"
   bash scripts/verify-native-image-component-version.sh
   mvn -B -ntp -q -DskipTests clean package dependency:build-classpath -Dmdep.outputFile=target/classpath.txt
   sh scripts/build-native-thread.sh
 ) 2>&1 | tee "$output/compiler-build.log"
+
+if [[ $mode == java-classfile ]]; then
+  bash "$root/scripts/check-jvm-profiles.sh" java-classfile "$compiler" 2>&1 | tee "$output/classfile-profiles.log"
+  verify_checkouts
+  exit
+fi
 
 export SPIN_JAVA_CHECKOUT="$compiler" SPIN_JAVA_NATIVE_CACHE="$RUNNER_TEMP/spin-native-cache"
 export ORESLANG_COMPILER="$root/scripts/adapters/java-native.sh"

@@ -4,7 +4,7 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 [[ $# == 1 ]] || exit 64
 src="$(cd "$1" && pwd -P)"
-pin="$(git -C "$root" show HEAD:HOT_DEPLOY_JAVA_REF)"
+pin="$(git -C "$root" show HEAD:GRAAL_HOT_DEPLOY_REF)"
 [[ "$pin" =~ ^[0-9a-f]{40}$ ]]
 [[ "$(git -C "$src" rev-parse HEAD)" == "$pin" ]]
 [[ -z "$(git -C "$src" status --porcelain --untracked-files=all --ignore-submodules=none)" ]]

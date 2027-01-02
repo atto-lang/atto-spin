@@ -83,19 +83,20 @@ jobs:
   native-spin-java:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    env:
-      COMPILER_REVISION: 99aff35fe0e7db987b02eb72160b732c11f6a5c5
-      COMPILER_TREE: 053e99889fc2e1c7c55e32a4c0fe32816ec59fa6
+    env: &direct-java
+      COMPILER_TREE: 836a9b9a0192aeb7c00c038c419e658488858f54
       SPIN_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
       GRAALVM: https://github.com/graalvm/graalvm-ce-builds/releases/download/graal-25.3.4.1/graalvm-community-jdk-25i3-25.0.4.1_linux-x64_bin.tar.gz
       GRAALVM_SHA256: b2bc38d0c4141426eb44d0eefa3cc172c96faf92727d703b61541699128b6fc7
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - &checkout-direct
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           submodules: recursive
           persist-credentials: false
-      - name: Install the GraalVM release the compiler pins
+      - &install-jdk
+        name: Install the GraalVM release the compiler pins
         run: |
           set -euo pipefail
           curl -fsSL -o "$RUNNER_TEMP/graalvm.tar.gz" "$GRAALVM"
@@ -111,5 +112,21 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: spin-native-java-receipts
+          path: ${{ runner.temp }}/spin-native-receipts/
+          if-no-files-found: ignore
+  java-classfile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env: *direct-java
+    steps:
+      - *checkout-direct
+      - *install-jdk
+      - name: Compile and execute direct Java classfiles
+        run: bash scripts/ci-native-java.sh java-classfile
+      - name: Upload direct Java classfile receipts
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: spin-java-classfile-receipts
           path: ${{ runner.temp }}/spin-native-receipts/
           if-no-files-found: ignore
