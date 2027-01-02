@@ -28,7 +28,7 @@ request() {
   local -a args=()
   if ((i % 2)); then
     mode=isolated
-    path=echo
+    path='echo'
     printf 'request %s — café 😀\n' "$i" >"$tmp/$i.expected"
     args=(--data-binary "@$tmp/$i.expected")
   else

@@ -12,7 +12,8 @@ output="$RUNNER_TEMP/spin-native-receipts"
 mkdir -p "$output"
 [[ $COMPILER_REVISION =~ ^[0-9a-f]{40}$ ]]
 git init -q "$compiler"
-git -C "$compiler" fetch -q --depth=1 https://github.com/atto-lang/atto-source.java.git "$COMPILER_REVISION"
+git -C "$compiler" remote add origin https://github.com/atto-lang/atto-source.java.git
+git -C "$compiler" fetch -q --depth=1 origin "$COMPILER_REVISION"
 git -C "$compiler" checkout -q --detach FETCH_HEAD
 
 verify_checkouts() {
