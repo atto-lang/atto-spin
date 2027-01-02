@@ -46,15 +46,15 @@ jobs:
           java-version: '25'
           distribution: 'graalvm'
           github-token: ${{ github.token }}
-      - name: Materialize exact public compiler and dependency sources
+      - name: Materialize pinned Graal runtime and dependency sources
         shell: bash
         run: |
           set -euo pipefail
           git submodule sync --recursive
           git submodule update --init --recursive
-          compiler="$RUNNER_TEMP/atto-source.java"
+          compiler="$RUNNER_TEMP/atto-source.graal"
           git init "$compiler"
-          git -C "$compiler" remote add origin https://github.com/atto-lang/atto-source.java.git
+          git -C "$compiler" remote add origin https://github.com/atto-lang/atto-source.graal.git
           pin="$(git show HEAD:JAVA_SPEC_TIP_REF)"
           git -C "$compiler" fetch --depth=1 origin "$pin"
           git -C "$compiler" checkout --detach FETCH_HEAD
@@ -70,9 +70,9 @@ jobs:
           git -C "$spec_dir" checkout --detach FETCH_HEAD
           test "$(git -C "$spec_dir" rev-parse HEAD)" = "$spec_pin"
           printf 'SPEC_VERIFIED_HEAD=%s\nSPEC_VERIFIED_TREE=%s\n' "$spec_pin" "$(git -C "$spec_dir" rev-parse 'HEAD^{tree}')"
-      - name: Build exact Java compiler and execute Spin guest suite
+      - name: Build pinned Graal compiler and execute Spin guest suite
         shell: bash
         run: |
           set -euo pipefail
-          bash scripts/replay-spec-tip-java.sh --compiler-tests "$RUNNER_TEMP/atto-source.java"
+          bash scripts/replay-spec-tip-java.sh --compiler-tests "$RUNNER_TEMP/atto-source.graal"
           echo SPIN_SPEC_TIP_JAVA_CANDIDATE_REPLAY_PASS

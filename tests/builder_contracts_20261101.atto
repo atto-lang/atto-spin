@@ -1,3 +1,5 @@
+use file namespace;
+
 // Native Oreslang regression: a consumed Spin builder is single-use.
 import module spin from "../src/spin.atto";
 

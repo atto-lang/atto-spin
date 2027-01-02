@@ -1,3 +1,5 @@
+use file namespace;
+
 import module spin_html from "../src/render/html";
 
 // Executable native-Oreslang golden test, no host-language renderer.

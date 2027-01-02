@@ -1,3 +1,5 @@
+use file namespace;
+
 // Candidate public imports: real guest execution required.
 import namespace utf8_width_v1 from core.utf8_width_v1;
 import namespace html_text_width_v1 from core.html_text_width_v1;

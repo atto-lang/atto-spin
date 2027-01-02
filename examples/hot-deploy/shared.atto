@@ -1,3 +1,5 @@
+use file namespace;
+
 // Independent code unit; unaffected by page upgrades.
 pub fnc main(): void { return; }
 pub fnc render_version(): int { return 99; }

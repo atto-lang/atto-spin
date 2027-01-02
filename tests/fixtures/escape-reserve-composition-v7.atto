@@ -1,3 +1,5 @@
+use file namespace;
+
 // Candidate composition of two actual library imports, not an allocator or writer.
 import namespace budget_growth_v2 from core.budget_growth_v2;
 import namespace html_text_width_v1 from core.html_text_width_v1;

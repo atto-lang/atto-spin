@@ -1,3 +1,5 @@
+use file namespace;
+
 import module spin from "../src/spin";
 import module demo_page from "./render_support/page";
 import module http_routing from pkg "@atto-lang.http.routing/routing";

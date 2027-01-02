@@ -1,3 +1,5 @@
+use file namespace;
+
 // Shared V6 candidate; calls the actual V2 library, never a copied planner.
 import namespace budget_growth_v2 from core.budget_growth_v2;
 
