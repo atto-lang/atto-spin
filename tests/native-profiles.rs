@@ -287,6 +287,23 @@ impl Drop for Guest {
     }
 }
 
+// Match the shell profiles. Only the first line can include JVM startup.
+fn startup_seconds(mode: &str, value: Option<&std::ffi::OsStr>) -> Result<u64> {
+    let Some(value) = value else {
+        return Ok(match mode {
+            "render" => 30,
+            "server" | "burst" => 15,
+            _ => 20,
+        });
+    };
+    value
+        .to_str()
+        .filter(|s| (1..=4).contains(&s.len()) && !s.starts_with('0'))
+        .filter(|s| s.bytes().all(|b| b.is_ascii_digit()))
+        .and_then(|s| s.parse().ok())
+        .ok_or_else(|| invalid("SPIN_GUEST_STARTUP_SECONDS must be an integer from 1 to 9999"))
+}
+
 fn run() -> Result<()> {
     let mut args = env::args_os().skip(1);
     let usage = || {
@@ -303,6 +320,7 @@ fn run() -> Result<()> {
     if !Path::new(&path).is_absolute() {
         return Err(usage());
     }
+    let startup = startup_seconds(mode, env::var_os("SPIN_GUEST_STARTUP_SECONDS").as_deref())?;
     let mut guest = Guest(
         Command::new(path)
             .args(args)
@@ -338,13 +356,18 @@ fn run() -> Result<()> {
         rx.recv_timeout(Duration::from_secs(seconds))
             .map_err(|e| invalid(format!("guest readiness: {e}")))
     };
-    if render && receive(30)? != "SPIN_RENDER_READY" {
+    if render && receive(startup)? != "SPIN_RENDER_READY" {
         return Err(invalid("missing SPIN_RENDER_READY"));
     }
-    if server && receive(15)? != "true" {
+    if server && receive(startup)? != "true" {
         return Err(invalid("builder must reject a second build"));
     }
-    let port = receive(if render { 5 } else { 20 })?
+    let port_wait = match mode {
+        "render" => 5,
+        "concurrent" => startup,
+        _ => 20,
+    };
+    let port = receive(port_wait)?
         .parse::<u16>()
         .ok()
         .filter(|p| *p != 0)
@@ -411,6 +434,30 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn readiness_defaults_and_bounded_override() {
+        for (mode, seconds) in [
+            ("server", 15),
+            ("burst", 15),
+            ("render", 30),
+            ("concurrent", 20),
+        ] {
+            assert_eq!(startup_seconds(mode, None).unwrap(), seconds);
+            for n in ["1", "90", "9999"] {
+                assert_eq!(
+                    startup_seconds(mode, Some(n.as_ref())).unwrap(),
+                    n.parse::<u64>().unwrap()
+                );
+            }
+        }
+        for bad in ["", "0", "01", "+1", "-1", "1.5", "1s", " 1", "10000"] {
+            assert!(
+                startup_seconds("server", Some(bad.as_ref())).is_err(),
+                "{bad}"
+            );
+        }
+    }
 
     #[test]
     fn render_requires_the_exact_page_and_headers() {
