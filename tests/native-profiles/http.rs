@@ -23,7 +23,10 @@ fn line(input: &mut impl BufRead, remaining: &mut usize) -> Result<Vec<u8>> {
     let n = input.take(*remaining as u64).read_until(b'\n', &mut data)?;
     *remaining -= n;
     if !data.ends_with(b"\r\n") {
-        return Err(invalid("incomplete HTTP line"));
+        return Err(invalid(format!(
+            "incomplete HTTP line: {n} bytes, {} bytes of capture budget remaining",
+            *remaining
+        )));
     }
     Ok(data)
 }
@@ -172,17 +175,32 @@ fn closed_exchange(port: u16, wire: &[u8], head: bool) -> Result<Response> {
         .write_all(wire)
         .map_err(|e| invalid(format!("write: {e}")))?;
     let _ = socket.shutdown(Shutdown::Write);
-    let deadline = Instant::now() + timeout;
+    let start = Instant::now();
+    let deadline = start + timeout;
+    let mut first_byte = None;
     let mut body = Vec::new();
     let mut buf = [0; 8192];
     loop {
         let read = socket.read(&mut buf);
-        if Instant::now() > deadline {
-            return Err(invalid("missing close before deadline"));
+        let now = Instant::now();
+        if now > deadline {
+            let outcome = match read {
+                Ok(0) => "eof".to_owned(),
+                Ok(n) => format!("{n} bytes"),
+                Err(e) => format!("{:?}", e.kind()),
+            };
+            let first = first_byte.map_or_else(|| "none".to_owned(), |ms: u128| ms.to_string());
+            return Err(invalid(format!(
+                "missing close before deadline: elapsed_ms={} first_byte_ms={first} captured={} last_read={outcome}",
+                now.duration_since(start).as_millis(), body.len()
+            )));
         }
         match read {
             Ok(0) => break,
-            Ok(n) if body.len() + n < LIMIT => body.extend_from_slice(&buf[..n]),
+            Ok(n) if body.len() + n < LIMIT => {
+                first_byte.get_or_insert_with(|| now.duration_since(start).as_millis());
+                body.extend_from_slice(&buf[..n]);
+            }
             Ok(_) => return Err(invalid("wire capture limit reached")),
             Err(e) if e.kind() == io::ErrorKind::ConnectionReset => break,
             Err(e)
@@ -243,6 +261,16 @@ impl Connection {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn incomplete_lines_distinguish_eof_from_partial_frames_without_echoing_data() {
+        for wire in [b"".as_slice(), b"private", b"private\n"] {
+            let mut input = wire;
+            let mut remaining = LIMIT;
+            let message = line(&mut input, &mut remaining).unwrap_err().to_string();
+            assert!(message.contains(&format!("incomplete HTTP line: {} bytes,", wire.len())));
+            assert!(!message.contains("private"));
+        }
+    }
     #[test]
     fn closed_response_must_be_complete_and_unique() {
         for tail in [
