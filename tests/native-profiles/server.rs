@@ -357,18 +357,30 @@ pub(super) fn exercise(port: u16) -> Result<Receipt> {
         ids.len() == 40 && ids.iter().all(|s| s.len() == 36),
         "unique request IDs",
     )?;
-    thread::scope(|scope| -> Result<()> {
-        let held: Vec<_> = (0..16).map(|_| scope.spawn(|| get("/timeout"))).collect();
-        thread::sleep(Duration::from_millis(200));
-        check(get("/shared")?.status == 503, "bounded overload")?;
-        let mut retired = 0;
-        for job in held {
-            if job.join().map_err(|_| invalid("client panicked"))??.status == 504 {
-                retired += 1;
-            }
+    // Start the overload window after all 16 requests have been sent.
+    // Spawning a client thread does not establish that it has written anything.
+    {
+        let mut held = (0..16)
+            .map(|_| Connection::open(port))
+            .collect::<Result<Vec<_>>>()?;
+        for conn in &mut held {
+            conn.send("GET", "/timeout", "", b"")?;
         }
-        check(retired == 16, "deadline releases every slot")
-    })?;
+        thread::sleep(Duration::from_millis(200));
+        let overflow = get("/shared")?.status;
+        let statuses = held
+            .iter_mut()
+            .map(|c| c.response("GET", "/timeout").map(|r| r.status))
+            .collect::<Result<Vec<_>>>()?;
+        check(
+            overflow == 503,
+            &format!("bounded overload, status {overflow}, held {statuses:?}"),
+        )?;
+        check(
+            statuses == [504; 16],
+            &format!("deadline releases every slot, held {statuses:?}"),
+        )?;
+    }
     check(get("/shared")?.status == 200, "recovery after overload")?;
     for _ in 0..16 {
         check(get("/linger")?.status == 200, "response before actor end")?;

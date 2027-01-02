@@ -216,14 +216,25 @@ impl Connection {
         headers: &str,
         body: &[u8],
     ) -> Result<Response> {
-        let mut bytes=format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nAccept-Encoding: identity\r\n{headers}",self.1);
+        self.send(method, path, headers, body)?;
+        self.response(method, path)
+    }
+
+    pub fn send(&mut self, method: &str, path: &str, headers: &str, body: &[u8]) -> Result<()> {
+        let mut bytes = format!(
+            "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nAccept-Encoding: identity\r\n{headers}",
+            self.1
+        );
         if method == "POST" && !headers.contains("Transfer-Encoding:") {
             bytes.push_str(&format!("Content-Length: {}\r\n", body.len()));
         }
         bytes.push_str("\r\n");
         let mut wire = bytes.into_bytes();
         wire.extend_from_slice(body);
-        self.0.get_mut().write_all(&wire)?;
+        self.0.get_mut().write_all(&wire)
+    }
+
+    pub fn response(&mut self, method: &str, path: &str) -> Result<Response> {
         read_response(&mut self.0, method == "HEAD", false)
             .map_err(|e| invalid(format!("{method} {path}: {e}")))
     }
