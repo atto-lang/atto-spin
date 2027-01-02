@@ -31,7 +31,7 @@ printf 'compiler=atto-source.java execution=direct-aot commit=%s tree=%s\n' "$CO
 export SPIN_JAVA_CHECKOUT="$compiler" SPIN_JAVA_NATIVE_CACHE="$RUNNER_TEMP/spin-native-cache"
 export ORESLANG_COMPILER="$root/scripts/adapters/java-native.sh"
 cd "$root"
-programs=(tests/server examples/mixed examples/render examples/unary_http examples/serial_concurrent examples/pooled_http
+programs=(tests/server tests/profiled-concurrent-server examples/mixed examples/render examples/unary_http examples/serial_concurrent examples/pooled_http
   tests/sustained-pool-server tests/load-server tests/pooled-server)
 for program in "${programs[@]}"; do
   guest="$(timeout 900 "$ORESLANG_COMPILER" --platform=server --build-only "$root/$program.atto")"
@@ -43,14 +43,16 @@ run() { timeout --kill-after=10s 300s "$@"; }
 for carriers in 1 4; do
   export ATTO_ROOT_CARRIERS="$carriers"
   {
+    run bash scripts/check-response-ownership.sh "$ORESLANG_COMPILER"
     run python3 -B tests/integration.py
     run python3 -B tests/render_dual_mode.py
     run bash tests/mixed-http.sh
     run bash tests/actor-profiles-http.sh
   } 2>&1 | tee "$output/http-$carriers.log"
-  for receipt in '"result": "PASS"' SPIN_DUAL_RENDER_GUEST_PASS SPIN_MIXED_GUEST_PASS SPIN_ACTOR_PROFILES_GUEST_PASS; do
+  for receipt in '"result": "PASS"' SPIN_RESPONSE_OWNERSHIP_PASS SPIN_DUAL_RENDER_GUEST_PASS SPIN_MIXED_GUEST_PASS SPIN_ACTOR_PROFILES_GUEST_PASS; do
     test "$(grep -cF "$receipt" "$output/http-$carriers.log")" -eq 1
   done
   printf 'NATIVE_SPIN_HTTP_PASS backend=java carriers=%s\n' "$carriers"
 done
+run bash scripts/check-native-profiles.sh java "$ORESLANG_COMPILER" 2>&1 | tee "$output/rust-profiles.log"
 verify_checkouts

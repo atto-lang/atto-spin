@@ -2,15 +2,23 @@
 
 ## Current application replays
 
-The [native CI matrix](../.github/workflows/native-spin.yml) pins LLVM, Cranelift and .NET by commit and tree. [The replay](../scripts/replay-native-portable.sh) checks those sources, executes each guest and records receipts for one and four carriers. For Java, use `bash scripts/replay-spec-tip-java.sh --compiler-tests /absolute/path/to/atto-source.java` at the revision in `JAVA_SPEC_TIP_REF`. This runs the JVM guest. It makes no native-image claim.
+The [native CI matrix](../.github/workflows/native-spin.yml) pins all four compilers by commit and tree. The [portable replay](../scripts/replay-native-portable.sh) runs LLVM, Cranelift and .NET. The [direct Java job](../scripts/ci-native-java.sh) uses [atto-source.java](https://github.com/atto-lang/atto-source.java) to emit classfiles, then builds and executes Native Image binaries. Both jobs run the HTTP profiles with one and four control carriers.
 
-All four replays exercise the mixed handler that calls `spin.text(take! request, 200, body)`. Each must reject a loan to that parameter, whose value the function keeps, the obsolete argument qualifier and a second use after transfer. `scripts/check-signatures.rs` rejects `take!` and the other call operators in signatures, because the compilers still accept them there. A successful compile alone does not establish application parity.
+The separate [hosted workflow](../.github/workflows/spec-tip-java.yml) runs Truffle on the JVM. Check out [atto-source.graal](https://github.com/atto-lang/atto-source.graal) at the commit in `JAVA_SPEC_TIP_REF`, then run the following command from a clean Spin checkout with its submodules initialized.
+
+```sh
+bash scripts/replay-spec-tip-java.sh --compiler-tests /absolute/path/to/atto-source.graal
+```
+
+Record hosted results separately. Only the direct Java job supplies the Java Native Image result.
+
+The [response ownership probe](../tests/response-ownership.rs) checks the mixed handler that calls `spin.text(take! request, 200, body)`. Each compiler must accept this transfer and reject three invalid variants that borrow the request, use the obsolete call-site `mut` qualifier or reuse the request after transfer. The [signature check](../scripts/check-signatures.rs) separately rejects call operators in declarations. The HTTP profiles require executing the compiled guests.
 
 ## Legacy checker scope
 
 The older `BACKENDS.json` and `scripts/check-backend.py` describe the original launcher and the historical `LLVM_SOURCE_REF` rejection probes. Their LLVM, Cranelift and .NET entries do not describe the native CI matrix above.
 
-## Java / Truffle
+## Historical Java / Truffle checker
 
 Use JDK 25, Maven and a C compiler. Build a clean compiler checkout at `SOURCE_REF`:
 

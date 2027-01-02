@@ -84,8 +84,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      COMPILER_REVISION: 64d03fa66ab0e727727290cb6bae9aeb6fe352fc
-      COMPILER_TREE: 99080b589415bc47056f506d9eb545cca5f0cb5b
+      COMPILER_REVISION: 99aff35fe0e7db987b02eb72160b732c11f6a5c5
+      COMPILER_TREE: 053e99889fc2e1c7c55e32a4c0fe32816ec59fa6
       SPIN_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
       GRAALVM: https://github.com/graalvm/graalvm-ce-builds/releases/download/graal-25.3.4.1/graalvm-community-jdk-25i3-25.0.4.1_linux-x64_bin.tar.gz
       GRAALVM_SHA256: b2bc38d0c4141426eb44d0eefa3cc172c96faf92727d703b61541699128b6fc7
