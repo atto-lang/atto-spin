@@ -326,9 +326,25 @@ pub(super) fn exercise(port: u16) -> Result<Receipt> {
         }
         Ok(all)
     })?;
+    let failures: Vec<_> = responses
+        .iter()
+        .enumerate()
+        .filter(|(_, response)| response.status != 200)
+        .map(|(i, r)| {
+            (
+                i / 10,
+                i % 10,
+                if i % 2 == 0 { "/shared" } else { "/private" },
+                r.status,
+                String::from_utf8_lossy(&r.body[..r.body.len().min(96)]).into_owned(),
+            )
+        })
+        .collect();
     check(
-        responses.len() == 80 && responses.iter().all(|r| r.status == 200),
-        "80 concurrent requests",
+        responses.len() == 80 && failures.is_empty(),
+        &format!(
+            "80 concurrent requests, failures (worker, turn, route, status, body) {failures:?}"
+        ),
     )?;
     // Each client alternates /shared and /private. Only SharedReply
     // publishes its request ID, so every even reply must supply a fresh one.
