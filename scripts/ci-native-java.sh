@@ -14,11 +14,13 @@ git -C "$compiler" checkout -q --detach FETCH_HEAD
 
 verify_checkouts() {
   test "$(git -C "$compiler" rev-parse HEAD)" = "$COMPILER_REVISION"
+  test "$(git -C "$compiler" rev-parse 'HEAD^{tree}')" = "${COMPILER_TREE:?}"
   test "$(git -C "$root" rev-parse HEAD)" = "$SPIN_REVISION"
   test -z "$(git -C "$compiler" status --porcelain --untracked-files=all)"
   test -z "$(git -C "$root" status --porcelain --untracked-files=all --ignore-submodules=none)"
 }
 verify_checkouts
+printf 'compiler=atto-source.java execution=direct-aot commit=%s tree=%s\n' "$COMPILER_REVISION" "$COMPILER_TREE" | tee "$output/compiler-identity.txt"
 (
   cd "$compiler"
   bash scripts/verify-native-image-component-version.sh
