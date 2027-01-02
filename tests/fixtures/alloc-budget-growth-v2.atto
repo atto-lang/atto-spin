@@ -1,3 +1,5 @@
+use file namespace;
+
 // Candidate: exercise actual library import, not a copied function.
 import namespace budget_growth_v2 from core.budget_growth_v2;
 

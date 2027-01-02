@@ -29,14 +29,14 @@ jobs:
           java-version: '25'
           distribution: 'graalvm'
           github-token: ${{ github.token }}
-      - name: Fetch exact public Java compiler
+      - name: Fetch pinned Graal runtime
         shell: bash
         run: |
           set -euo pipefail
           pin="$(git show HEAD:HOT_DEPLOY_JAVA_REF)"
           [[ "$pin" =~ ^[0-9a-f]{40}$ ]]
           git init "$RUNNER_TEMP/compiler"
-          git -C "$RUNNER_TEMP/compiler" remote add origin https://github.com/atto-lang/atto-source.java.git
+          git -C "$RUNNER_TEMP/compiler" remote add origin https://github.com/atto-lang/atto-source.graal.git
           git -C "$RUNNER_TEMP/compiler" fetch --depth=1 origin "$pin"
           git -C "$RUNNER_TEMP/compiler" checkout --detach FETCH_HEAD
           git -C "$RUNNER_TEMP/compiler" submodule update --init --recursive

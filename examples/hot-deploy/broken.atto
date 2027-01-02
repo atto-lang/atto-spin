@@ -1,3 +1,5 @@
+use file namespace;
+
 // Deliberately fails inside guest initialization, not a parse error.
 fnc selector(): int { return 4; }
 pub fnc main(): void {

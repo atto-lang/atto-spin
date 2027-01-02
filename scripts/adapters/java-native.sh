@@ -29,8 +29,19 @@ done
 [[ -n $library && -s $compiler/target/classpath.txt ]] || { echo 'java-native: build the compiler checkout first' >&2; exit 69; }
 classpath="$(cat "$compiler/target/classpath.txt")"
 
-# The caller checks that both checkouts are clean, so the revisions and the path name the program.
-folder="$SPIN_JAVA_NATIVE_CACHE/$(git -C "$compiler" rev-parse HEAD)-$(git -C "$root" rev-parse HEAD)-$(tr '/.' '__' <<< "${source#"$root"/}")"
+# Match the compiler's native-aot profile. NativeBuildMode captures both properties at image build time.
+image_options=(
+  --no-fallback
+  -H:+UnlockExperimentalVMOptions -H:+EnforceMaxRuntimeCompileMethods -H:MaxRuntimeCompileMethods=0
+  -H:+UseCompressedReferences -H:-UnlockExperimentalVMOptions
+  -Dores.native.ref-mode=compressed32 -Dores.native.build-mode=aot
+  --initialize-at-build-time=dev.oreslang.runtime.NativeBuildMode
+  "--initialize-at-run-time=dev.oreslang.runtime.TraceParent\$RuntimeEntropy,dev.oreslang.runtime.MonotonicTimerDriver\$Holder"
+)
+# The caller verifies clean revisions. Also distinguish the exact path, GraalVM release and image flags.
+release="$(git hash-object --no-filters "$JAVA_HOME/release")"
+profile="$(printf '%s\0' "${source#"$root"/}" "$release" "${image_options[@]}" "${NATIVE_IMAGE_OPTIONS:-}" | git hash-object --stdin)"
+folder="$SPIN_JAVA_NATIVE_CACHE/$(git -C "$compiler" rev-parse HEAD)-$(git -C "$root" rev-parse HEAD)-$profile"
 guest="$folder/guest"
 
 lower() { # CLASSES_DIRECTORY: prints the name of the main class
@@ -54,9 +65,8 @@ build() {
     [[ -f $jar ]] || { echo "java-native: $name $version is not on the compiler classpath" >&2; exit 65; }
     image_classpath+=":$jar"
   done
-  (cd "$work" && "$JAVA_HOME/bin/native-image" --no-fallback \
-    -H:+UnlockExperimentalVMOptions -H:+EnforceMaxRuntimeCompileMethods -H:MaxRuntimeCompileMethods=0 \
-    -H:-UnlockExperimentalVMOptions -cp "$image_classpath" "$entry" guest) >&2
+  (cd "$work" && "$JAVA_HOME/bin/native-image" "${image_options[@]}" -cp "$image_classpath" "$entry" guest) >&2
+  [[ -x $work/guest ]] || { echo 'java-native: native-image did not produce an executable' >&2; exit 65; }
   mv "$work" "$folder"
 }
 
