@@ -3,6 +3,8 @@ use super::{invalid, json, Result, Value, LIMIT};
 use std::{collections::HashSet, thread, time::Duration};
 #[path = "http.rs"]
 mod http;
+#[path = "pooled.rs"]
+pub(crate) mod pooled;
 use http::{Connection, Response};
 
 const PREFIX: &str = "POST /echo HTTP/1.1\r\nHost: localhost\r\n";

@@ -8,7 +8,9 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 manifest="$root/tests/native-profiles/Cargo.toml"
 export CARGO_TARGET_DIR="${RUNNER_TEMP:?}/spin-profile-tests"
 case "$backend" in
-    java|llvm|cranelift|net|java-classfile|graal) profiles=(server burst render concurrent) ;;
+    # The native portable adapter also publishes the profiled pool guest.
+    llvm|cranelift|net) profiles=(server burst render concurrent pooled) ;;
+    java|java-classfile|graal) profiles=(server burst render concurrent) ;;
     *) exit 64 ;;
 esac
 cd "$root"
@@ -24,6 +26,7 @@ for carriers in 1 4; do
             server|burst) source=tests/server.atto ;;
             render) source=examples/render.atto ;;
             concurrent) source=tests/profiled-concurrent-server.atto ;;
+            pooled) source=tests/profiled-pooled-server.atto ;;
         esac
         printf 'backend=%s carriers=%s profile=%s source=%s\n' "$backend" "$carriers" "$profile" "$source"
         "$CARGO_TARGET_DIR/debug/native-profiles" "$profile" "$adapter" \
