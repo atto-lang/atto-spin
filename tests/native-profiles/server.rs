@@ -138,8 +138,8 @@ pub(super) fn bursts(port: u16) -> Result<usize> {
                 || r.header("x-actor-mode") != Some(mode)
             {
                 return Err(invalid(format!(
-                    "round {round} client {} turn {} /{body} status {} or incorrect body/actor mode",
-                    i / 10, i % 10, r.status
+                    "round {round} client {} turn {} /{body} status={} body_matches={} actor_mode_matches={}",
+                    i / 10, i % 10, r.status, r.body == body.as_bytes(), r.header("x-actor-mode") == Some(mode)
                 )));
             }
             if i % 2 == 0

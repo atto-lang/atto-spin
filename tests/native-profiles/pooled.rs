@@ -54,7 +54,8 @@ pub(crate) fn exercise(port: u16) -> Result<[usize; 2]> {
                     let domain = i % 2;
                     let mode = ["shared", "isolated"][domain];
                     let wire = format!("GET /{mode} HTTP/1.1\r\nHost: localhost\r\nX-Profile: yes\r\nConnection: close\r\n\r\n");
-                    let r = http::exchange(port, wire.as_bytes())?;
+                    let r = http::exchange(port, wire.as_bytes())
+                        .map_err(|e| invalid(format!("pooled request {i} /{mode}: {e}")))?;
                     if r.status != 200 || r.body != b"ok\n" || r.header("x-actor-mode") != Some(mode) {
                         return Err(invalid(format!("wrong pooled reply for {mode} request {i}")));
                     }
