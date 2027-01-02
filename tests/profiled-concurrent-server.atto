@@ -1,3 +1,5 @@
+use file namespace;
+
 import module otel from pkg "@atto-lang.observability.otel/telemetry";
 import module spin from "../src/spin.atto";
 import module http_routing from pkg "@atto-lang.http.routing/routing";
